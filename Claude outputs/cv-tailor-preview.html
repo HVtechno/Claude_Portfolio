@@ -1,0 +1,817 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>CV Tailor preview — /cv/edit</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/inter@5/latin.css" />
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/space-grotesk@5/latin.css" />
+<style>
+:root{
+  --hue:190;--bg:#06070d;--ink:#eaf0fb;--muted:#8592ac;--stroke:rgba(120,140,190,.16);
+  --accent:hsl(var(--hue),85%,62%);
+  --ok:#3ddc97;--warn:#ffb547;--bad:#ff6b7d;--rel:#8ea8ff;--note:#ffd166;
+  --panel:rgba(16,22,38,.72);
+  --mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace;
+  --sans:"Inter",-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+  --display:"Space Grotesk","Inter",sans-serif;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{background:#0a0d17;color:var(--ink);font-family:var(--sans);-webkit-font-smoothing:antialiased;font-size:14px;line-height:1.5}
+button{font:inherit;color:inherit}
+.ambient{position:fixed;inset:0;z-index:0;pointer-events:none;opacity:.5;
+  background:radial-gradient(1200px 900px at 50% 30%,hsla(var(--hue),65%,24%,.65),transparent 62%),
+  radial-gradient(1100px 1000px at 50% 118%,hsla(calc(var(--hue) + 45),70%,26%,.55),transparent 60%),
+  linear-gradient(180deg,hsl(calc(var(--hue) + 210),45%,8%) 0%,#070a16 70%)}
+.grid{position:fixed;inset:0;z-index:0;pointer-events:none;opacity:.35;background-image:linear-gradient(rgba(120,140,190,.05) 1px,transparent 1px),linear-gradient(90deg,rgba(120,140,190,.05) 1px,transparent 1px);background-size:64px 64px}
+
+/* fake browser chrome */
+.chrome{position:sticky;top:0;z-index:100;height:40px;display:flex;align-items:center;gap:12px;padding:0 14px;background:#0d1019;border-bottom:1px solid #1c2233;font-family:var(--mono);font-size:12px;color:#9aa6c0}
+.chrome .dots{display:flex;gap:6px}.chrome .dots i{width:10px;height:10px;border-radius:50%;background:#2a3147;display:block}
+.chrome .url{flex:1;max-width:520px;background:#151a28;border:1px solid #232a3e;border-radius:8px;padding:5px 12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.chrome .url b{color:#eaf0fb;font-weight:600}
+.chrome .lock{color:var(--ok)}
+.notes-t{margin-left:auto;background:none;border:1px solid #333c55;color:#c9d3ea;border-radius:100px;padding:4px 12px;font:inherit;font-size:11px;cursor:pointer}
+.notes-t.on{border-color:var(--note);color:var(--note)}
+
+/* editor bar (matches .cvp-bar) */
+.bar{position:sticky;top:40px;z-index:50;display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:12px 24px;background:linear-gradient(180deg,rgba(6,7,13,.94),rgba(6,7,13,.78));backdrop-filter:blur(10px);border-bottom:1px solid var(--stroke)}
+.wm{font-family:var(--display);font-weight:700;letter-spacing:.32em;font-size:13px;margin-right:18px}
+.tabs{display:flex;gap:4px;background:rgba(255,255,255,.03);border:1px solid var(--stroke);border-radius:100px;padding:3px}
+.tab{background:none;border:0;border-radius:100px;padding:7px 14px;font-family:var(--mono);font-size:11.5px;color:var(--muted);cursor:pointer;white-space:nowrap}
+.tab:hover{color:var(--ink)}
+.tab.on{background:hsla(var(--hue),60%,30%,.55);color:var(--ink)}
+.tab .new{font-size:9px;background:var(--accent);color:#061018;border-radius:100px;padding:1px 6px;margin-left:6px;font-weight:700;vertical-align:1px}
+.bar .sp{flex:1}
+.btn{font-family:var(--mono);font-size:11.5px;color:var(--ink);background:hsla(var(--hue),45%,16%,.6);border:1px solid hsla(var(--hue),70%,62%,.45);border-radius:100px;padding:8px 14px;cursor:pointer;white-space:nowrap;text-decoration:none;display:inline-flex;align-items:center;gap:6px}
+.btn:hover:not(:disabled){border-color:var(--accent)}
+.btn:disabled{opacity:.35;cursor:not-allowed}
+.btn.primary{background:var(--accent);color:#061018;border-color:transparent;font-weight:700}
+.btn.ghost{background:none;border-color:var(--stroke)}
+.btn.warn{border-color:rgba(255,181,71,.55);background:rgba(255,181,71,.08)}
+.btn.sm{padding:5px 10px;font-size:10.5px}
+
+.wrap{position:relative;z-index:5;max-width:1200px;margin:0 auto;padding:26px 20px 90px}
+.view[hidden]{display:none}
+h1{font-family:var(--display);font-size:26px;font-weight:600;letter-spacing:-.01em}
+h2{font-family:var(--display);font-size:18px;font-weight:600;margin-bottom:10px}
+h3{font-family:var(--display);font-size:14.5px;font-weight:600}
+.sub{color:var(--muted);margin-top:4px}
+.mono{font-family:var(--mono)}
+.muted{color:var(--muted)}
+.panel{background:var(--panel);border:1px solid var(--stroke);border-radius:16px;padding:20px;backdrop-filter:blur(8px)}
+.row{display:flex;gap:16px;align-items:flex-start}
+.col{flex:1;min-width:0}
+.gap8{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.label{font-family:var(--mono);font-size:10.5px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);margin-bottom:8px}
+
+/* scenario switch */
+.demo{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:14px 0 20px;padding:10px 14px;border:1px dashed rgba(255,209,102,.35);border-radius:12px;background:rgba(255,209,102,.04);font-size:12.5px}
+.demo b{color:var(--note);font-family:var(--mono);font-size:11px;letter-spacing:.1em;text-transform:uppercase;margin-right:6px}
+.chip{border:1px solid var(--stroke);background:rgba(255,255,255,.03);border-radius:100px;padding:5px 12px;font-size:12px;cursor:pointer;color:var(--ink)}
+.chip.on{border-color:var(--accent);background:hsla(var(--hue),60%,30%,.4)}
+
+/* stepper */
+.steps{display:flex;gap:0;margin:6px 0 22px;counter-reset:s}
+.step{flex:1;display:flex;align-items:center;gap:10px;padding:10px 12px;border:1px solid var(--stroke);background:rgba(255,255,255,.02);cursor:pointer;font-size:12.5px;color:var(--muted);position:relative}
+.step:first-child{border-radius:12px 0 0 12px}.step:last-child{border-radius:0 12px 12px 0}
+.step+.step{border-left:0}
+.step .n{width:22px;height:22px;border-radius:50%;border:1px solid currentColor;display:grid;place-items:center;font-family:var(--mono);font-size:11px;flex:none}
+.step.done{color:#bfe9d6}.step.done .n{background:rgba(61,220,151,.15);border-color:var(--ok);color:var(--ok)}
+.step.on{color:var(--ink);background:hsla(var(--hue),60%,25%,.35);border-color:hsla(var(--hue),70%,62%,.5)}
+.step.on .n{background:var(--accent);color:#061018;border-color:transparent}
+.step.locked{opacity:.4;cursor:not-allowed}
+.step small{display:block;font-size:10.5px;color:var(--muted)}
+
+/* inputs */
+.seg{display:inline-flex;border:1px solid var(--stroke);border-radius:100px;padding:3px;margin-bottom:12px}
+.seg button{background:none;border:0;padding:6px 14px;border-radius:100px;font-family:var(--mono);font-size:11px;color:var(--muted);cursor:pointer}
+.seg button.on{background:rgba(255,255,255,.08);color:var(--ink)}
+.input{width:100%;background:#0c1120;border:1px solid #232a3e;border-radius:12px;padding:13px 14px;color:var(--ink);font-family:var(--mono);font-size:12.5px;outline:none}
+.input:focus{border-color:var(--accent)}
+textarea.input{min-height:150px;resize:vertical;line-height:1.55}
+.src{display:flex;gap:8px;align-items:center;margin-top:10px;font-size:12px;color:var(--muted);flex-wrap:wrap}
+.badge{display:inline-flex;align-items:center;gap:5px;font-family:var(--mono);font-size:10.5px;border-radius:100px;padding:3px 9px;border:1px solid var(--stroke);white-space:nowrap}
+.badge.ok{color:var(--ok);border-color:rgba(61,220,151,.4);background:rgba(61,220,151,.07)}
+.badge.warn{color:var(--warn);border-color:rgba(255,181,71,.4);background:rgba(255,181,71,.07)}
+.badge.bad{color:var(--bad);border-color:rgba(255,107,125,.4);background:rgba(255,107,125,.07)}
+.badge.rel{color:var(--rel);border-color:rgba(142,168,255,.4);background:rgba(142,168,255,.07)}
+.badge.acc{color:var(--accent);border-color:hsla(var(--hue),70%,62%,.4)}
+.log{margin-top:14px;font-family:var(--mono);font-size:11.5px;color:#9fb0cf;background:#080b15;border:1px solid #1a2134;border-radius:12px;padding:12px 14px;min-height:40px}
+.log div{opacity:0;animation:in .3s forwards}
+.log .ok{color:var(--ok)}
+@keyframes in{to{opacity:1}}
+.bm{display:flex;gap:12px;align-items:center;margin-top:14px;padding:12px 14px;border:1px solid var(--stroke);border-radius:12px;font-size:12.5px;color:var(--muted)}
+.bm a{flex:none;font-family:var(--mono);font-size:11.5px;color:#061018;background:var(--note);padding:6px 12px;border-radius:8px;text-decoration:none;font-weight:700;cursor:grab}
+
+.jd-card .meta{display:flex;gap:14px;flex-wrap:wrap;font-size:12.5px;color:var(--muted);margin:6px 0 12px}
+.jd-text{max-height:180px;overflow:auto;font-size:12.5px;color:#c3cde2;white-space:pre-line;border-top:1px solid var(--stroke);padding-top:12px;margin-top:12px}
+.reqchips{display:flex;flex-wrap:wrap;gap:6px}
+
+/* fit */
+.fit-top{display:grid;grid-template-columns:220px 1fr 1fr;gap:16px}
+.ring{position:relative;width:170px;height:170px;margin:4px auto 10px}
+.ring svg{transform:rotate(-90deg)}
+.ring .v{position:absolute;inset:0;display:grid;place-items:center;text-align:center}
+.ring .v b{font-family:var(--display);font-size:40px;font-weight:600;line-height:1}
+.ring .v span{display:block;font-family:var(--mono);font-size:10px;color:var(--muted);letter-spacing:.1em;margin-top:4px}
+.verdict{text-align:center;font-family:var(--display);font-weight:600;font-size:15px;padding:8px;border-radius:10px}
+.verdict.apply{background:rgba(61,220,151,.1);color:var(--ok)}
+.verdict.stretch{background:rgba(255,181,71,.1);color:var(--warn)}
+.verdict.skip{background:rgba(255,107,125,.1);color:var(--bad)}
+.dim{margin-bottom:12px}
+.dim .t{display:flex;justify-content:space-between;font-size:12.5px;margin-bottom:5px}
+.dim .t b{font-family:var(--mono);font-weight:500}
+.track{height:7px;border-radius:10px;background:rgba(255,255,255,.06);overflow:hidden}
+.track i{display:block;height:100%;border-radius:10px;transition:width .8s}
+.alert{display:flex;gap:10px;padding:10px 12px;border-radius:10px;font-size:12.5px;margin-bottom:8px}
+.alert.warn{background:rgba(255,181,71,.08);border:1px solid rgba(255,181,71,.3)}
+.alert.bad{background:rgba(255,107,125,.08);border:1px solid rgba(255,107,125,.3)}
+.alert.ok{background:rgba(61,220,151,.07);border:1px solid rgba(61,220,151,.3)}
+table{width:100%;border-collapse:collapse;font-size:12.5px}
+th{text-align:left;font-family:var(--mono);font-size:10.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);font-weight:500;padding:8px 10px;border-bottom:1px solid var(--stroke)}
+td{padding:9px 10px;border-bottom:1px solid rgba(120,140,190,.08);vertical-align:top}
+td.ev{color:var(--muted)}
+.q{display:flex;align-items:center;gap:10px;padding:10px 12px;border:1px solid rgba(142,168,255,.3);background:rgba(142,168,255,.06);border-radius:10px;margin-bottom:8px;font-size:12.5px}
+.q .t{flex:1}
+.q.answered{opacity:.55}
+
+/* strategy */
+.plan{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.kv{display:grid;grid-template-columns:130px 1fr;gap:6px 14px;font-size:13px}
+.kv dt{color:var(--muted);font-family:var(--mono);font-size:11px;padding-top:2px}
+.act{font-family:var(--mono);font-size:10.5px;padding:2px 8px;border-radius:6px}
+.act.Expand{background:rgba(61,220,151,.12);color:var(--ok)}
+.act.Rewrite{background:hsla(var(--hue),70%,50%,.15);color:var(--accent)}
+.act.Condense{background:rgba(255,181,71,.12);color:var(--warn)}
+.act.Keep{background:rgba(255,255,255,.06);color:var(--muted)}
+
+/* review */
+.review{display:grid;grid-template-columns:1fr 1fr 300px;gap:14px;align-items:start}
+.paper{background:#fff;color:#1b2233;border-radius:6px;padding:28px 30px;font-size:11.5px;line-height:1.5;box-shadow:0 30px 70px rgba(0,0,0,.5)}
+.paper .pname{font-family:var(--display);font-size:19px;font-weight:700;color:#0e1424}
+.paper .ptitle{font-size:12px;color:#3a4a6b;margin:2px 0 6px;font-weight:600}
+.paper .pcontact{font-size:10px;color:#6a7690;margin-bottom:12px}
+.paper .psec{font-family:var(--display);font-size:10.5px;letter-spacing:.14em;text-transform:uppercase;color:#0b6f86;border-bottom:1px solid #dbe3ef;padding-bottom:3px;margin:14px 0 8px;font-weight:700}
+.paper .pjob{margin-bottom:9px}
+.paper .pjh{display:flex;justify-content:space-between;gap:8px;font-weight:700;color:#0e1424}
+.paper .pjh span{font-weight:500;color:#6a7690;font-size:10px;white-space:nowrap}
+.paper .porg{color:#3a4a6b;font-size:10.5px;margin-bottom:3px}
+.paper ul{padding-left:14px}
+.paper li{margin:2px 0;position:relative;border-radius:3px}
+.paper .chg{background:rgba(11,111,134,.09);outline:1px solid rgba(11,111,134,.18)}
+.paper .bank{background:rgba(61,180,120,.12);outline:1px solid rgba(61,180,120,.35)}
+.paper .moved{background:rgba(142,120,255,.08)}
+.paper .drop{text-decoration:line-through;color:#a2abbd}
+.paper .rej{background:none;outline:none}
+.paper .tag{font-family:var(--mono);font-size:8.5px;padding:0 4px;border-radius:3px;margin-left:4px;vertical-align:1px;white-space:nowrap}
+.tag.t-chg{background:#d6eef3;color:#0b6f86}.tag.t-bank{background:#d4f2e2;color:#16804e}.tag.t-mv{background:#e6e0ff;color:#5b44c4}.tag.t-drop{background:#f3dede;color:#a33}
+.paper .ctl{display:none;position:absolute;right:-4px;top:-2px;gap:2px}
+.paper li:hover .ctl{display:flex}
+.ctl button{border:0;width:18px;height:18px;border-radius:4px;font-size:10px;cursor:pointer;background:#eef2f8;color:#334}
+.ctl button.y{background:#d4f2e2}.ctl button.n{background:#f6dcdc}
+.paper [contenteditable]:focus{outline:2px solid #0b6f86;background:#f4fbfd}
+.colhead{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;font-family:var(--mono);font-size:11px;color:var(--muted)}
+.side{position:sticky;top:120px;display:flex;flex-direction:column;gap:14px}
+.cov{display:flex;align-items:center;gap:10px;font-family:var(--mono);font-size:12px;margin:6px 0}
+.cov .track{flex:1}
+.chk{display:flex;gap:8px;font-size:12px;padding:4px 0}
+.chk i{font-style:normal;width:16px;flex:none}
+.legend{display:flex;gap:10px;flex-wrap:wrap;font-size:11px;color:var(--muted);margin-bottom:10px}
+.legend span{display:inline-flex;align-items:center;gap:5px}
+.legend i{width:10px;height:10px;border-radius:3px;display:inline-block}
+
+/* share */
+.share{display:grid;grid-template-columns:1.2fr 1fr;gap:16px}
+.linkbox{display:flex;gap:8px;align-items:center;background:#0c1120;border:1px solid #232a3e;border-radius:12px;padding:8px 8px 8px 14px;font-family:var(--mono);font-size:12.5px;margin:8px 0}
+.linkbox span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.linkbox span b{color:var(--accent);font-weight:500}
+.toggle{width:36px;height:20px;border-radius:20px;background:#2a3147;position:relative;cursor:pointer;flex:none;border:0}
+.toggle::after{content:"";position:absolute;top:3px;left:3px;width:14px;height:14px;border-radius:50%;background:#9aa6c0;transition:.2s}
+.toggle.on{background:rgba(61,220,151,.35)}.toggle.on::after{left:19px;background:var(--ok)}
+.setting{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 0;border-bottom:1px solid rgba(120,140,190,.08);font-size:13px}
+.setting:last-child{border-bottom:0}
+.setting small{display:block;color:var(--muted);font-size:11.5px}
+select.input{padding:7px 10px;width:auto;font-size:11.5px}
+
+/* bank */
+.acc{border:1px solid var(--stroke);border-radius:14px;margin-bottom:10px;background:var(--panel);overflow:hidden}
+.acc>header{display:flex;align-items:center;gap:12px;padding:13px 16px;cursor:pointer}
+.acc>header .c{font-family:var(--mono);font-size:11px;color:var(--muted)}
+.acc .body{padding:0 16px 14px;display:none}
+.acc.open .body{display:block}
+.bi{display:flex;gap:10px;align-items:flex-start;padding:9px 0;border-top:1px solid rgba(120,140,190,.08);font-size:13px}
+.bi .tx{flex:1}
+.bi .tags{display:flex;gap:4px;flex-wrap:wrap;margin-top:5px}
+.bi .tags span{font-family:var(--mono);font-size:10px;color:#9fb0cf;background:rgba(255,255,255,.05);border-radius:5px;padding:1px 6px}
+.pub{font-family:var(--mono);font-size:10px;white-space:nowrap}
+.pub.on{color:var(--ok)}.pub.off{color:var(--muted)}
+.ex{border-left:2px solid var(--note);padding-left:8px}
+
+/* applications */
+.status{font-family:var(--mono);font-size:10.5px;padding:3px 9px;border-radius:100px;white-space:nowrap}
+.st-live{background:rgba(61,220,151,.12);color:var(--ok)}
+.st-draft{background:rgba(255,255,255,.06);color:var(--muted)}
+.st-feedback{background:rgba(255,107,125,.1);color:var(--bad)}
+.st-int{background:hsla(var(--hue),70%,50%,.15);color:var(--accent)}
+
+/* not-fit page */
+.nofit{max-width:760px;margin:0 auto;text-align:left}
+.nofit .big{font-family:var(--display);font-size:22px;margin:4px 0 10px}
+
+/* notes */
+.note{display:none;margin:10px 0;padding:10px 12px;border-left:3px solid var(--note);background:rgba(255,209,102,.07);border-radius:0 10px 10px 0;font-size:12.5px;color:#f3e3b5}
+.note b{color:var(--note)}
+.note code{font-family:var(--mono);font-size:11.5px;color:#fff;background:rgba(255,255,255,.07);padding:0 4px;border-radius:4px}
+body.notes .note{display:block}
+
+/* modal */
+.modal{position:fixed;inset:0;z-index:200;background:rgba(3,5,10,.7);display:none;place-items:center;padding:20px}
+.modal.show{display:grid}
+.modal .box{max-width:460px;width:100%;background:#10172a;border:1px solid var(--stroke);border-radius:16px;padding:22px}
+.modal .box p{color:#c3cde2;font-size:13px;margin:8px 0 16px}
+.recruiter{max-width:none;width:min(900px,100%);max-height:90vh;overflow:auto;padding:0;background:#0a0d17}
+.toast{position:fixed;left:50%;bottom:28px;transform:translateX(-50%) translateY(20px);opacity:0;z-index:300;pointer-events:none;background:#10172a;border:1px solid hsla(var(--hue),70%,62%,.5);border-radius:14px;padding:9px 16px;font-family:var(--mono);font-size:12px;transition:.3s}
+.toast.show{opacity:1;transform:translateX(-50%)}
+@media (max-width:980px){.review,.share,.plan,.fit-top{grid-template-columns:1fr}.side{position:static}.steps{flex-wrap:wrap}.step{min-width:45%}}
+</style>
+</head>
+<body>
+<div class="ambient"></div><div class="grid"></div>
+
+<div class="chrome">
+  <div class="dots"><i></i><i></i><i></i></div>
+  <div class="url" id="url"><span class="lock">🔒</span> h2ganesh.com<b>/cv/edit</b>?tab=tailor</div>
+  <button class="notes-t on" id="notesT" onclick="toggleNotes()">● Build notes</button>
+</div>
+
+<div class="bar">
+  <span class="wm">HARI · CV</span>
+  <div class="tabs" id="tabs">
+    <button class="tab" data-t="cv">CV draft</button>
+    <button class="tab on" data-t="tailor">Tailor to a job<span class="new">NEW</span></button>
+    <button class="tab" data-t="bank">Experience bank<span class="new">NEW</span></button>
+    <button class="tab" data-t="apps">Applications<span class="new">NEW</span></button>
+  </div>
+  <span class="sp"></span>
+  <button class="btn ghost" onclick="toast('Same as today: view the public /cv')">View /cv ↗</button>
+  <button class="btn ghost" onclick="toast('Same as today: sign out of the editor')">Sign out</button>
+</div>
+
+<div class="wrap">
+
+<!-- =============== CV DRAFT (existing) =============== -->
+<section class="view" id="v-cv" hidden>
+  <div class="panel" style="text-align:center;padding:50px 20px">
+    <h2>Your existing editor stays exactly as it is</h2>
+    <p class="muted">Click-to-edit paper, Save draft, Publish, History. Nothing changes here. The three new tabs sit beside it.</p>
+  </div>
+</section>
+
+<!-- =============== TAILOR =============== -->
+<section class="view" id="v-tailor">
+  <div class="row" style="align-items:flex-end">
+    <div class="col">
+      <h1>Tailor to a job</h1>
+      <p class="sub">Paste a job link or description. The tool checks your fit first, and only rewrites when the job is right for you.</p>
+    </div>
+  </div>
+
+  <div class="demo">
+    <b>Preview demo</b> Try three sample jobs to see how the fit decides the mode:
+    <button class="chip" data-sc="strong">Senior Data Engineer: strong fit</button>
+    <button class="chip" data-sc="stretch">Lead Data Platform Architect: stretch</button>
+    <button class="chip" data-sc="notfit">Unity Game Developer: not a fit</button>
+  </div>
+
+  <div class="steps" id="steps"></div>
+  <div id="stepBody"></div>
+</section>
+
+<!-- =============== BANK =============== -->
+<section class="view" id="v-bank" hidden>
+  <div class="row" style="align-items:flex-end;margin-bottom:6px">
+    <div class="col">
+      <h1>Experience bank</h1>
+      <p class="sub">The longer, private version of your CV. The tailor can pick from everything here, but it can never write anything that isn't here.</p>
+    </div>
+    <div class="gap8">
+      <span class="badge acc">41 items · 7 roles · 3 projects</span>
+      <button class="btn ghost" onclick="toast('Re-drafts missing items from your CV, resume data and Resuviq. Never overwrites your edits.')">↻ Re-draft from sources</button>
+    </div>
+  </div>
+  <div class="note"><b>How it gets filled:</b> on first open, one AI pass drafts the bank from <code>data/cv.ts</code>, <code>data/resume.ts</code> and your Resuviq resume. Every drafted item starts as <i>needs review</i> (yellow edge) until you tick it. Gap questions from the Fit step add items here too. Stored in a new Supabase table <code>cv_bank</code>, server-only like the CV tables.</div>
+  <div class="legend" style="margin:14px 0">
+    <span><i style="background:var(--ok)"></i>● on public CV</span>
+    <span><i style="background:#555"></i>○ bank only</span>
+    <span><i style="background:var(--note)"></i>needs your review</span>
+  </div>
+  <div id="bankList"></div>
+</section>
+
+<!-- =============== APPLICATIONS =============== -->
+<section class="view" id="v-apps" hidden>
+  <h1>Applications</h1>
+  <p class="sub">Every tailored CV is saved here with its job, score and private link. Your public /cv is never touched unless you press Publish.</p>
+  <div class="note"><b>Wiring:</b> new table <code>cv_applications</code> (id, slug, job_url, company, role, jd, fit jsonb, cv jsonb, status, link_active, views, created_at). Private page <code>/cv/a/[slug]</code> reads it server-side; a link that's switched off returns 404.</div>
+  <div class="panel" style="margin-top:16px;padding:6px 8px">
+    <table>
+      <thead><tr><th>Role</th><th>Company</th><th>Fit</th><th>Mode</th><th>Status</th><th>Link</th><th>Views</th><th>Created</th><th></th></tr></thead>
+      <tbody id="appRows"></tbody>
+    </table>
+  </div>
+</section>
+
+</div>
+
+<div class="modal" id="modal"><div class="box" id="modalBox"></div></div>
+<div class="toast" id="toast"></div>
+
+<script>
+// ============================ DATA ============================
+const BASE_JOBS = [
+  {org:"ING Netherlands",role:"Senior Data Engineer",when:"Oct 2025 – Present",loc:"Amsterdam",b:[
+    "Engineered Python-based ETL pipelines using XFBs, SFTP, Kafka and SQL for robust data processing.",
+    "Automated data-analytics workflows, significantly reducing manual tasks and improving operational efficiency.",
+    "Oversaw ETL deployment and maintenance on Azure within the Security & DevOps team.",
+    "Built SharePoint-based workflow automation in compliance with security protocols.",
+    "Created monitoring dashboards with Python, React.js and Power BI for ETL and data-quality oversight."]},
+  {org:"Ebicus B.V.",role:"Senior Python Data Engineer",when:"Jan 2025 – Sep 2025",loc:"Amsterdam",b:[
+    "Crafted end-to-end data solutions on Azure with seamless integration and optimized workflows.",
+    "Built reusable Python ETL scripts, boosting data-processing speed by 30% and cutting manual effort by 50%.",
+    "Implemented Azure Functions to streamline ETL, reducing processing costs by 25% and increasing throughput by 40%.",
+    "Engineered a web-based ETL monitoring tool, improving data-quality enforcement with 40% faster performance reports."]},
+  {org:"Dynamic People B.V.",role:"Senior Azure Data Engineer",when:"Jul 2024 – Dec 2024",loc:"Amsterdam",b:[
+    "Optimized ingestion and transformation with Azure Synapse, Databricks and PySpark; integrated 10+ sources and improved Power BI refresh efficiency by 30%.",
+    "Led a team of two junior engineers building and maintaining CI/CD pipelines in Azure DevOps for Synapse and Databricks.",
+    "Enhanced pipeline reliability for financial reporting, reducing manual effort by 60% and improving efficiency by up to 40%."]},
+  {org:"Anheuser-Busch InBev",role:"Senior Azure Data Engineer",when:"Jul 2022 – Dec 2023",loc:"Prague",b:[
+    "Directed full-stack development with React, Node.js, Flask and SQL.",
+    "Built and maintained Progressive Web Apps (PWAs) and REST APIs.",
+    "Managed Azure DevOps CI/CD pipelines and automated deployments.",
+    "Developed Python ETL pipelines using Azure Functions, Databricks and Azure SQL.",
+    "Designed SQL stored procedures, views and data-processing workflows."]},
+  {org:"Anheuser-Busch InBev",role:"Senior BI Developer",when:"Aug 2019 – Jul 2022",loc:"Prague",b:[
+    "Translated business requirements into data-driven solutions.",
+    "Built ETL pipelines with Python, VBScript, SAP GUI, Oracle, SharePoint, Databricks and Azure SQL.",
+    "Built predictive models with Python, Pandas and NumPy.",
+    "Designed interactive Power BI dashboards and reports; automated integration and reporting across sources."]},
+  {org:"Infosys BPO s.r.o.",role:"Process Specialist",when:"May 2017 – Jun 2019",loc:"Prague",b:[
+    "Led development of business documents with robust validation, improving data integrity by 30%.",
+    "Streamlined client trade-message resolution in CSV and FpML, boosting processing efficiency by 30%.",
+    "Increased client satisfaction by 20% through collaboration with development teams."]},
+  {org:"ATOS",role:"Software Engineer",when:"Sep 2015 – Jan 2017",loc:"Chennai",b:[
+    "Automated reconciliation using Excel macros and MS Access, increasing efficiency by 35%.",
+    "Designed a web app in Python and JavaScript, improving trade-message processing efficiency by 30%.",
+    "Led a small team enhancing automation with Python, VBScript and JavaScript, achieving a 33% efficiency gain."]}
+];
+const ORIG_TITLE = "Senior Data Engineer · Solution & Data Architect · Team Lead";
+const ORIG_SUMMARY = "Data and software engineer with 10+ years across data engineering, full-stack development, DevOps, BI and automation, now moving into Solution / Data Architect and Data Team Lead roles. Designs and ships end-to-end Azure data platforms and the products on top of them, leads and mentors engineers, and works directly with product owners to turn requirements into architecture and delivery. Microsoft Azure certified; strong in Azure DevOps and Agile.";
+
+// tailored diff: per job, list of rows {o: original index|null, t: text|null, k: chg|bank|mv|same|drop, src}
+const TAILORED_JOBS = [
+  [ {o:0,t:"Engineered Python ETL pipelines with Kafka, SFTP, XFB file transfers and SQL for robust financial data processing.",k:"chg"},
+    {o:null,t:"Built data-quality rules and outgoing-file preparation for the Data Quality Engine, delivering validated XFB files to clients.",k:"bank",src:"bank · ING #7"},
+    {o:4,t:"Created ETL and data-quality monitoring dashboards with Python, React.js and Power BI.",k:"mv"},
+    {o:2,t:"Owned ETL deployment and maintenance on Azure within the Security & DevOps team.",k:"chg"},
+    {o:1,t:"Automated data-analytics workflows, significantly reducing manual tasks.",k:"chg"},
+    {o:3,t:"Built SharePoint-based workflow automation in compliance with security protocols.",k:"same"} ],
+  [ {o:0,t:"Delivered end-to-end Azure data solutions, integrating sources into optimized ETL workflows.",k:"chg"},
+    {o:1,t:"Built reusable Python ETL scripts, increasing processing speed by 30% and cutting manual effort by 50%.",k:"chg"},
+    {o:2,t:"Implemented Azure Functions in the ETL layer, reducing processing costs by 25% and increasing throughput by 40%.",k:"chg"},
+    {o:3,t:"Engineered a web-based ETL monitoring tool for data-quality enforcement, producing performance reports 40% faster.",k:"chg"} ],
+  [ {o:0,t:"Built ingestion and transformation pipelines with Azure Synapse, Databricks and PySpark, integrating 10+ sources and improving Power BI refresh efficiency by 30%.",k:"chg"},
+    {o:null,t:"Orchestrated Synapse and Databricks workloads with Azure Data Factory pipelines.",k:"bank",src:"bank · DP #4"},
+    {o:1,t:"Mentored and led two junior engineers building CI/CD pipelines in Azure DevOps for Synapse and Databricks.",k:"chg"},
+    {o:2,t:"Improved pipeline reliability for financial reporting, reducing manual effort by 60%.",k:"chg"} ],
+  [ {o:3,t:"Developed Python ETL pipelines with Azure Functions, Databricks and Azure SQL.",k:"mv"},
+    {o:4,t:"Designed SQL stored procedures, views and data models for downstream reporting.",k:"chg"},
+    {o:2,t:"Managed Azure DevOps CI/CD pipelines and automated deployments.",k:"same"},
+    {o:0,t:"Built REST APIs and internal tooling with React, Node.js and Flask.",k:"chg"},
+    {o:1,t:null,k:"drop"} ],
+  [ {o:1,t:"Built ETL pipelines with Python, Databricks, Oracle, SAP GUI and Azure SQL.",k:"chg"},
+    {o:3,t:"Designed Power BI dashboards and automated cross-source reporting.",k:"chg"},
+    {o:0,t:null,k:"drop"},{o:2,t:null,k:"drop"} ],
+  [ {o:1,t:"Resolved client trade messages in CSV and FpML, improving processing efficiency by 30%.",k:"chg"},
+    {o:0,t:null,k:"drop"},{o:2,t:null,k:"drop"} ],
+  [ {o:1,t:"Built a Python and JavaScript web app for trade-message processing, improving efficiency by 30%.",k:"chg"},
+    {o:0,t:null,k:"drop"},{o:2,t:null,k:"drop"} ]
+];
+
+const SC = {
+  strong:{
+    url:"https://www.linkedin.com/jobs/view/4102837761", source:"LinkedIn", via:"bookmarklet",
+    job:{title:"Senior Data Engineer (Azure)",company:"Northwind Payments",location:"Amsterdam · Hybrid (3 days)",type:"Full-time · Permanent",posted:"3 days ago"},
+    jd:"We're looking for a Senior Data Engineer to build and run our Azure data platform.\n\nWhat you'll do\n• Design and build batch and streaming pipelines with Azure Data Factory, Databricks and PySpark\n• Own data quality and monitoring across payment data flows\n• Work with Kafka-based event streams\n• Improve CI/CD in Azure DevOps\n• Mentor engineers in a team of 6\n\nWhat you bring\n• 6+ years in data engineering, strong Python and SQL\n• Experience in financial services is a plus\n• Nice to have: dbt, Terraform, data modelling",
+    score:84, verdict:"apply", mode:"Full rewrite",
+    dims:[["Skills coverage",86],["Seniority match",92],["Domain: financial services",80],["Years of experience",95]],
+    reqs:[["Azure Data Factory","must","strong","Skills · Data & cloud"],["Databricks / PySpark","must","strong","Dynamic People · bullet 1"],["Python ETL","must","strong","ING · b1, Ebicus · b2"],["Kafka","must","strong","ING · bullet 1"],["Data quality & monitoring","must","strong","ING · b5, Ebicus · b4"],["Azure DevOps CI/CD","must","strong","Dynamic People · bullet 2"],["SQL","must","strong","AB InBev · bullet 5"],["Mentoring engineers","nice","strong","Led two junior engineers"],["Financial services","nice","strong","ING; FpML trade messages (Infosys)"],["Data modelling","nice","transferable","SQL stored procedures & views"],["dbt","nice","missing",""],["Terraform","nice","missing",""]],
+    blockers:[], warnings:[],
+    questions:[["dbt","The job lists dbt (nice to have). Have you used it anywhere?"],["Terraform","The job lists Terraform (nice to have). Have you used it anywhere?"]],
+    strategy:{title:"Senior Data Engineer · Azure, Databricks & Kafka",angle:"Lead with Azure + Databricks pipeline delivery in financial services, then data quality & monitoring, then mentoring. Drop the architect/lead positioning: this is a senior IC role.",length:"2 pages (older roles condensed)",
+      skills:"Data & cloud first → Kafka, Databricks, Azure Data Factory moved to the front. Full-stack & AI group moved last.",
+      roles:[["ING Netherlands","Expand","5 → 6","+1 from bank: DQE data-quality rules"],["Ebicus B.V.","Rewrite","4 → 4","all metrics kept as-is"],["Dynamic People","Expand","3 → 4","+1 from bank: ADF orchestration"],["AB InBev · Data Eng","Rewrite","5 → 4","PWA bullet dropped (not relevant)"],["AB InBev · BI Dev","Condense","4 → 2","keep ETL + Power BI"],["Infosys BPO","Condense","3 → 1","keep FpML trade messages (finance)"],["ATOS","Condense","3 → 1","keep Python web app"]]},
+    tailored:{title:"Senior Data Engineer · Azure, Databricks & Kafka",summary:"Senior Data Engineer with 10+ years building Python and PySpark ETL pipelines on Azure (Azure Data Factory, Databricks, Synapse, Azure Functions) and Kafka, most recently in financial services at ING. Delivers data-quality monitoring and Azure DevOps CI/CD, mentors engineers, and works directly with product owners to turn requirements into reliable data platforms. Microsoft Azure certified (Solutions Architect Expert)."},
+    ats:{before:57,after:91}
+  },
+  stretch:{
+    url:"https://boards.greenhouse.io/lowlandsenergy/jobs/7741203", source:"Greenhouse", via:"public job-board API",
+    job:{title:"Lead Data Platform Architect",company:"Lowlands Energy Group",location:"Rotterdam · Hybrid",type:"Full-time · Permanent",posted:"1 week ago"},
+    jd:"Lead the architecture of our cloud data platform and a team of 5–7 data engineers.\n\nResponsibilities\n• Own the target architecture for our Azure + Databricks platform\n• Lead and grow a team of 5–7 engineers\n• Define data governance and quality standards\n• Infrastructure as code with Terraform; workloads on Kubernetes\n• Partner with business stakeholders across trading and operations\n\nRequirements\n• 8+ years in data, 2+ years leading teams\n• Terraform, Kubernetes, Azure, Databricks\n• Snowflake and energy-sector experience are a plus\n• Dutch (B2) preferred",
+    score:61, verdict:"stretch", mode:"Stretch rewrite + gap report",
+    dims:[["Skills coverage",58],["Seniority match",62],["Domain: energy",35],["Years of experience",90]],
+    reqs:[["Data platform architecture","must","strong","Azure Solutions Architect Expert; summary"],["Azure","must","strong","5 roles + 3 certifications"],["Databricks","must","strong","Dynamic People, AB InBev"],["Stakeholder management","must","strong","Works with product owners (summary)"],["Team leadership (5–7)","must","transferable","Led two junior engineers; small team at ATOS"],["Data governance","must","transferable","Data-quality enforcement (Ebicus, ING)"],["Terraform / IaC","must","missing",""],["Kubernetes","must","missing",""],["Event streaming","nice","strong","Kafka at ING"],["Snowflake","nice","missing",""],["Energy sector","nice","missing",""]],
+    blockers:[], warnings:["Dutch (B2) is listed as <b>preferred</b> and it isn't on your CV. Not a blocker, but expect the question.","Two <b>must-haves</b> (Terraform, Kubernetes) have no evidence in your bank. They will not be added to the CV."],
+    questions:[["Terraform","Terraform is a must-have here. Have you used it, even on a side project?"],["Kubernetes","Kubernetes is a must-have. Have you deployed anything to it?"]],
+    strategy:{title:"Data Platform Architect · Azure & Databricks",angle:"Position as a hands-on Azure architect who already leads: architect certification, end-to-end platform delivery, data-quality standards as governance groundwork, mentoring. Be honest about team size.",length:"2 pages",
+      skills:"Data & cloud first; Delivery group (Team Leadership, Mentoring, Agile) moved second.",
+      roles:[["ING Netherlands","Rewrite","5 → 5","quality standards framed as governance"],["Ebicus B.V.","Rewrite","4 → 4","end-to-end solution design first"],["Dynamic People","Expand","3 → 4","team-lead bullet moved to the top"],["AB InBev · Data Eng","Rewrite","5 → 4","PWA bullet dropped"],["AB InBev · BI Dev","Condense","4 → 2",""],["Infosys BPO","Condense","3 → 1",""],["ATOS","Rewrite","3 → 2","keep the team-lead bullet"]]},
+    tailored:{title:"Data Platform Architect · Azure & Databricks",summary:"Azure data architect and senior engineer with 10+ years designing and delivering end-to-end data platforms on Azure Synapse, Databricks, Azure Data Factory and Kafka. Sets data-quality standards and monitoring across pipelines, leads and mentors engineers, and works directly with product owners and stakeholders to turn requirements into architecture. Microsoft Azure Solutions Architect Expert."},
+    ats:{before:48,after:72}
+  },
+  notfit:{
+    url:"https://www.linkedin.com/jobs/view/4099120055", source:"LinkedIn", via:"bookmarklet",
+    job:{title:"Unity Game Developer",company:"Pixel Harbor Studios",location:"Utrecht · On-site",type:"Full-time",posted:"5 days ago"},
+    jd:"Join our team building cross-platform mobile games in Unity.\n\nYou will\n• Build gameplay systems in Unity and C#\n• Work on rendering, shaders and performance\n• Implement multiplayer networking\n\nYou have\n• 3+ years of professional Unity development\n• At least one shipped title\n• Strong 3D math and physics\n• HLSL / shader experience is a plus",
+    score:14, verdict:"skip", mode:"Feedback only",
+    dims:[["Skills coverage",12],["Seniority match",20],["Domain: games",0],["Years of relevant experience",0]],
+    reqs:[["Unity","must","missing",""],["C#","must","transferable","C# listed in skills, but no project evidence"],["Shipped game title","must","missing",""],["3D math / physics","must","missing",""],["Gameplay systems","must","missing",""],["Multiplayer networking","nice","missing",""],["Shaders (HLSL)","nice","missing",""],["Version control / CI","nice","transferable","Azure DevOps CI/CD"]],
+    blockers:["No professional game-development experience. 5 of 5 must-haves are missing or only weakly related."], warnings:[],
+    questions:[], strategy:null, tailored:null, ats:{before:9,after:null}
+  }
+};
+
+const BANK = [
+  {org:"ING Netherlands · Senior Data Engineer",items:[
+    ["Engineered Python-based ETL pipelines using XFBs, SFTP, Kafka and SQL.",["Python","Kafka","SFTP","SQL","finance"],1,0],
+    ["Automated data-analytics workflows, reducing manual tasks.",["automation"],1,0],
+    ["Oversaw ETL deployment and maintenance on Azure (Security & DevOps team).",["Azure","DevOps"],1,0],
+    ["Built SharePoint-based workflow automation in compliance with security protocols.",["SharePoint","security"],1,0],
+    ["Created ETL & data-quality monitoring dashboards with Python, React.js and Power BI.",["React","Power BI","monitoring"],1,0],
+    ["Maintain the outgoing XFB file-preparation workflow of the Data Quality Engine (DQE) for client deliveries.",["DQE","data quality","XFB"],0,1],
+    ["Built data-quality rules and outgoing-file preparation for the DQE, delivering validated files to clients.",["data quality","finance"],0,1],
+    ["(Your input) incident handling / on-call, stakeholders you work with, volumes processed…",["add"],0,1]]},
+  {org:"Ebicus B.V. · Senior Python Data Engineer",items:[
+    ["Built reusable Python ETL scripts: +30% speed, −50% manual effort.",["Python","metric"],1,0],
+    ["Implemented Azure Functions in ETL: −25% cost, +40% throughput.",["Azure Functions","metric"],1,0],
+    ["Web-based ETL monitoring tool, 40% faster performance reports.",["monitoring","metric"],1,0],
+    ["End-to-end Azure data solutions with optimized workflows.",["Azure"],1,0]]},
+  {org:"Dynamic People B.V. · Senior Azure Data Engineer",items:[
+    ["Synapse, Databricks, PySpark ingestion; 10+ sources; Power BI refresh +30%.",["Synapse","Databricks","PySpark"],1,0],
+    ["Led two junior engineers on Azure DevOps CI/CD for Synapse & Databricks.",["leadership","CI/CD"],1,0],
+    ["Pipeline reliability for financial reporting, −60% manual effort.",["finance","metric"],1,0],
+    ["Orchestrated Synapse and Databricks workloads with Azure Data Factory pipelines.",["ADF"],0,1]]},
+  {org:"Projects",items:[
+    ["Resuviq: built an AI resume-optimizer engine end to end (backend, scoring, rewrite pipeline).",["AI","Python","product"],0,1],
+    ["h2ganesh.com: interactive portfolio in Next.js with an AI assistant (VeXa), private CV editor and PDF generation.",["Next.js","React","OpenAI","Supabase"],0,1],
+    ["(Your input) mobile apps you've shipped, e.g. Mantra Sangraha.",["add"],0,1]]},
+  {org:"Skills with evidence",items:[
+    ["Kafka: ING ETL pipelines (2025–now).",["skill"],1,0],
+    ["C#: listed. Where did you use it? Add a role or project, or it scores as 'weak'.",["skill","needs evidence"],1,1],
+    ["Terraform / Kubernetes: not in the bank. Answer the gap question to add them.",["gap"],0,1]]}
+];
+
+// ============================ STATE ============================
+let S = {tab:"tailor", sc:"strong", step:1, maxStep:1, inMode:"url", answered:{}, decisions:{}, link:true, linkPortfolio:true, expiry:"60 days", fetched:false};
+
+// ============================ HELPERS ============================
+const $ = (s,el=document)=>el.querySelector(s);
+const esc = s => String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+function toast(m){const t=$("#toast");t.textContent=m;t.classList.add("show");clearTimeout(t._t);t._t=setTimeout(()=>t.classList.remove("show"),2600)}
+function toggleNotes(){document.body.classList.toggle("notes");$("#notesT").classList.toggle("on")}
+document.body.classList.add("notes");
+const col = v => v>=70?"var(--ok)":v>=45?"var(--warn)":"var(--bad)";
+const stBadge = s => s==="strong"?'<span class="badge ok">✓ strong</span>':s==="transferable"?'<span class="badge rel">≈ related</span>':'<span class="badge bad">✕ missing</span>';
+const sc = ()=>SC[S.sc];
+function slug(){return {strong:"nw7Kq2xP9mVt",stretch:"lE4rT8bQ1zYw",notfit:"—"}[S.sc]}
+
+// ============================ TABS ============================
+document.querySelectorAll(".tab").forEach(b=>b.onclick=()=>{S.tab=b.dataset.t;renderTabs()});
+function renderTabs(){
+  document.querySelectorAll(".tab").forEach(b=>b.classList.toggle("on",b.dataset.t===S.tab));
+  ["cv","tailor","bank","apps"].forEach(t=>$("#v-"+t).hidden=t!==S.tab);
+  $("#url").innerHTML=`<span class="lock">🔒</span> h2ganesh.com<b>/cv/edit</b>?tab=${S.tab}`;
+  if(S.tab==="bank")renderBank();
+  if(S.tab==="apps")renderApps();
+}
+document.querySelectorAll("[data-sc]").forEach(b=>b.onclick=()=>{S.sc=b.dataset.sc;S.step=1;S.maxStep=1;S.fetched=false;S.answered={};S.decisions={};render()});
+
+// ============================ STEPPER ============================
+const STEPS=[["Job","link or text"],["Fit","score & mode"],["Strategy","the plan"],["Review","side by side"],["Share","link & publish"]];
+function renderSteps(){
+  const nf = S.sc==="notfit";
+  $("#steps").innerHTML=STEPS.map((s,i)=>{
+    const n=i+1, locked = n>S.maxStep || (nf && n>2 && !S.forceGen);
+    const cls = n===S.step?"on":n<S.step?"done":locked?"locked":"";
+    return `<div class="step ${cls}" onclick="go(${n})"><span class="n">${n<S.step?"✓":n}</span><div>${s[0]}<small>${s[1]}</small></div></div>`}).join("");
+}
+function go(n){ if(n>S.maxStep) return; if(S.sc==="notfit"&&n>2&&!S.forceGen){toast("Locked: this job isn't a fit. See the feedback in step 2.");return} S.step=n;render(); window.scrollTo({top:0,behavior:"smooth"})}
+function next(){S.step++;S.maxStep=Math.max(S.maxStep,S.step);render();window.scrollTo({top:0,behavior:"smooth"})}
+
+// ============================ STEP 1 ============================
+function step1(){
+  const d=sc();
+  return `
+  <div class="row">
+    <div class="col panel">
+      <div class="seg"><button class="${S.inMode==="url"?"on":""}" onclick="S.inMode='url';render()">Job link</button><button class="${S.inMode==="text"?"on":""}" onclick="S.inMode='text';render()">Paste description</button></div>
+      ${S.inMode==="url"
+        ? `<input class="input" id="jobUrl" value="${esc(d.url)}" />
+           <div class="src">Detected: <span class="badge acc">${d.source}</span> → fetch via <span class="badge">${d.via}</span>
+             ${d.source==="LinkedIn"?'<span class="badge warn">LinkedIn often blocks server requests</span>':'<span class="badge ok">reliable</span>'}</div>`
+        : `<textarea class="input" placeholder="Paste the full job description…">${esc(d.jd)}</textarea>
+           <div class="src">Always works. Use this when a site can't be fetched.</div>`}
+      <div class="gap8" style="margin-top:14px"><button class="btn primary" onclick="fetchJob()">${S.fetched?"↻ Fetch again":"Fetch & analyse →"}</button></div>
+      <div class="log" id="log">${S.fetched?logLines(true):'<span class="muted">Waiting for a job…</span>'}</div>
+      <div class="bm"><a href="javascript:void(0)" title="Drag to your bookmarks bar" onclick="toast('In the real build: drag this to your bookmarks bar, then click it on any job page')">➕ Send to CV tailor</a>
+        <div><b style="color:var(--ink)">Bookmarklet for LinkedIn.</b> Click it on any job page in your own (logged-in) browser. It reads the description from the page and opens it here. No server scraping, no blocks.</div></div>
+      <div class="note"><b>Fetch order (server, <code>lib/cv/jobfetch.ts</code>):</b> ① Greenhouse / Lever / Ashby / Workable public JSON APIs → ② <code>JobPosting</code> structured data (JSON-LD) embedded in most career pages → ③ LinkedIn guest job view → ④ page text with the main block extracted. If all fail, it switches to "Paste description" with a message. The bookmarklet posts to <code>/cv/edit?tab=tailor</code>, which is owner-only (same session cookie as today).</div>
+    </div>
+    <div class="col">${S.fetched?jdCard():`<div class="panel muted" style="text-align:center;padding:60px 20px">The extracted job will appear here.</div>`}</div>
+  </div>`;
+}
+function logLines(instant){
+  const d=sc();
+  const L=[`→ ${d.source} detected`,`→ fetching via ${d.via}…`,`✓ JobPosting found: "${d.job.title}" at ${d.job.company}`,`✓ description: ${d.jd.split(/\s+/).length} words`,`→ parsing requirements (gpt-4o-mini)…`,`✓ ${d.reqs.length} requirements · ${d.reqs.filter(r=>r[1]==="must").length} must-have`];
+  return L.map((l,i)=>`<div class="${l.startsWith("✓")?"ok":""}" style="animation-delay:${instant?0:i*.35}s">${esc(l)}</div>`).join("");
+}
+function fetchJob(){
+  S.fetched=true; $("#log").innerHTML=logLines(false);
+  setTimeout(()=>{S.maxStep=Math.max(S.maxStep,2);render()},2300);
+}
+function jdCard(){
+  const d=sc();
+  return `<div class="panel jd-card">
+    <div class="label">Extracted job</div>
+    <h2 style="margin:0">${esc(d.job.title)}</h2>
+    <div class="meta"><span>🏢 ${esc(d.job.company)}</span><span>📍 ${esc(d.job.location)}</span><span>${esc(d.job.type)}</span><span>${esc(d.job.posted)}</span></div>
+    <div class="label">Requirements found</div>
+    <div class="reqchips">${d.reqs.map(r=>`<span class="badge ${r[1]==="must"?"acc":""}">${r[1]==="must"?"● ":"○ "}${esc(r[0])}</span>`).join("")}</div>
+    <div class="jd-text">${esc(d.jd)}</div>
+    <div class="gap8" style="margin-top:14px"><button class="btn primary" onclick="next()">See my fit →</button><span class="muted" style="font-size:12px">You can edit the requirement list before scoring.</span></div>
+  </div>`;
+}
+
+// ============================ STEP 2 ============================
+function step2(){
+  const d=sc(), C=2*Math.PI*72, off=C*(1-d.score/100);
+  const vtxt={apply:"✓ Apply: strong fit",stretch:"◐ Stretch: apply with care",skip:"✕ Not a fit: don't apply"}[d.verdict];
+  const ats = d.ats.after==null ? "" : "";
+  return `
+  <div class="fit-top">
+    <div class="panel">
+      <div class="ring"><svg width="170" height="170"><circle cx="85" cy="85" r="72" stroke="rgba(255,255,255,.07)" stroke-width="12" fill="none"/>
+        <circle cx="85" cy="85" r="72" stroke="${col(d.score)}" stroke-width="12" fill="none" stroke-linecap="round" stroke-dasharray="${C}" stroke-dashoffset="${off}"/></svg>
+        <div class="v"><div><b>${d.score}</b><span>FIT SCORE</span></div></div></div>
+      <div class="verdict ${d.verdict}">${vtxt}</div>
+      <div style="text-align:center;margin-top:10px;font-size:12px" class="muted">Mode: <b style="color:var(--ink)">${d.mode}</b></div>
+    </div>
+    <div class="panel">
+      <div class="label">Why this score</div>
+      ${d.dims.map(([t,v])=>`<div class="dim"><div class="t"><span>${t}</span><b>${v}%</b></div><div class="track"><i style="width:${v}%;background:${col(v)}"></i></div></div>`).join("")}
+      <div class="muted" style="font-size:11.5px;margin-top:6px">Must-haves count double. "Related" experience counts 60%. Blockers cap the score.</div>
+    </div>
+    <div class="panel">
+      <div class="label">Blockers & warnings</div>
+      ${d.blockers.map(b=>`<div class="alert bad">⛔ <div>${b}</div></div>`).join("")}
+      ${d.warnings.map(w=>`<div class="alert warn">⚠ <div>${w}</div></div>`).join("")}
+      ${!d.blockers.length&&!d.warnings.length?'<div class="alert ok">✓ <div>No blockers: no language, location, visa or clearance requirements you don\'t meet.</div></div>':""}
+      <div class="label" style="margin-top:14px">ATS keyword match today</div>
+      <div class="cov"><span>${d.ats.before}%</span><div class="track"><i style="width:${d.ats.before}%;background:${col(d.ats.before)}"></i></div></div>
+      <div class="muted" style="font-size:11.5px">Your published CV, scored against this job as it is.</div>
+    </div>
+  </div>
+
+  <div class="row" style="margin-top:16px">
+    <div class="col panel" style="flex:1.6">
+      <div class="label">Requirement by requirement</div>
+      <table><thead><tr><th>Requirement</th><th></th><th>Status</th><th>Your evidence</th></tr></thead><tbody>
+      ${d.reqs.map(r=>`<tr><td>${esc(r[0])}</td><td><span class="mono muted" style="font-size:10.5px">${r[1]}</span></td><td>${stBadge(r[2])}</td><td class="ev">${esc(r[3])||"—"}</td></tr>`).join("")}
+      </tbody></table>
+    </div>
+    <div class="col">
+      ${d.verdict==="skip"?noFitBox():qBox()}
+      <div class="note"><b>Engine:</b> reuses your existing <code>checkRequirements()</code> + <code>coverageOf()</code> from <code>tailor.ts</code>, now checked against the <i>bank</i> instead of only the published CV. New: the 4 dimension scores, the blocker detector (language / location / visa / clearance / years) and the mode thresholds (≥70 full · 45–69 stretch · &lt;45 feedback only).</div>
+    </div>
+  </div>`;
+}
+function qBox(){
+  const d=sc();
+  return `<div class="panel">
+    <div class="label">Fill the gaps (grows your bank)</div>
+    ${d.questions.map(([k,q])=>{const a=S.answered[k];return `<div class="q ${a?"answered":""}"><div class="t">${q}${a?` <b>→ ${a==="yes"?"added to bank ✓":"kept as a gap"}</b>`:""}</div>
+      ${a?"":`<button class="btn sm" onclick="answer('${k}','yes')">Yes, add it</button><button class="btn sm ghost" onclick="answer('${k}','no')">No</button>`}</div>`}).join("")}
+    <p class="muted" style="font-size:11.5px;margin:6px 0 12px">Answering "yes" opens a short form (where, when, what you did), and the requirement re-scores. "No" keeps it out of the CV for good.</p>
+    <button class="btn primary" onclick="next()">Plan the rewrite →</button>
+  </div>`;
+}
+function answer(k,v){S.answered[k]=v;if(v==="yes")toast(`In the real build: a small form asks where you used ${k}, then it's saved to the bank`);render()}
+function noFitBox(){
+  return `<div class="panel">
+    <div class="label">Honest feedback</div>
+    <div class="nofit">
+      <div class="big" style="color:var(--bad)">This role isn't a match, so no CV was generated.</div>
+      <p style="font-size:13px;color:#c3cde2;margin-bottom:10px">The job is built around professional Unity game development, a shipped title, and 3D math and physics. Your 10+ years are in data engineering and full-stack work. The only overlap is C# (listed, without project evidence) and CI/CD.</p>
+      <p style="font-size:13px;color:#c3cde2;margin-bottom:10px"><b style="color:var(--ink)">To become a candidate:</b> roughly 1–2 years of Unity work, or a shipped game as a side project, would be needed before the CV can honestly target this.</p>
+      <p style="font-size:13px;color:#c3cde2"><b style="color:var(--ink)">Closer roles that use your strengths:</b> Data Engineer at a games company (player analytics, telemetry pipelines), or Backend / Platform Engineer for game services.</p>
+      <div class="gap8" style="margin-top:14px">
+        <button class="btn" onclick="toast('In the real build: saved under Applications as feedback-only')">Save feedback</button>
+        <button class="btn warn" onclick="genAnyway()">Generate anyway (honest, low match)</button>
+      </div>
+      <p class="muted" style="font-size:11.5px;margin-top:8px">"Anyway" only re-orders and re-emphasises what's true (C#, CI/CD, web apps). It never adds Unity or shaders, and it's labelled with its 14% score.</p>
+    </div>
+  </div>`;
+}
+function genAnyway(){toast("In the real build: produces a re-ordered CV marked 'Low match · 14%' and skips the strategy step");}
+
+// ============================ STEP 3 ============================
+function step3(){
+  const st=sc().strategy;
+  return `
+  <div class="plan">
+    <div class="panel">
+      <div class="label">Positioning</div>
+      <dl class="kv">
+        <dt>Title line</dt><dd><span style="text-decoration:line-through;color:var(--muted)">${ORIG_TITLE}</span><br><b>${st.title}</b></dd>
+        <dt>Angle</dt><dd>${st.angle}</dd>
+        <dt>Skills order</dt><dd>${st.skills}</dd>
+        <dt>Length</dt><dd>${st.length}</dd>
+        <dt>Never added</dt><dd>${sc().reqs.filter(r=>r[2]==="missing").map(r=>`<span class="badge bad" style="margin:0 4px 4px 0">${esc(r[0])}</span>`).join("")}</dd>
+      </dl>
+    </div>
+    <div class="panel">
+      <div class="label">Role by role</div>
+      <table><tbody>${st.roles.map(r=>`<tr><td>${r[0]}</td><td><span class="act ${r[1]}">${r[1]}</span></td><td class="mono" style="white-space:nowrap">${r[2]}</td><td class="ev">${r[3]}</td></tr>`).join("")}</tbody></table>
+    </div>
+  </div>
+  <div class="panel" style="margin-top:16px;display:flex;align-items:center;gap:14px;flex-wrap:wrap">
+    <div style="flex:1"><b>9 of 41</b> bank items selected · <b>2</b> new to the public CV · every metric copied exactly · company name & location blocked from the text</div>
+    <button class="btn ghost" onclick="toast('In the real build: change the title, pin or exclude bullets, switch 1↔2 pages, then re-plan')">Adjust plan</button>
+    <button class="btn primary" onclick="genCv()">Generate tailored CV →</button>
+  </div>
+  <div class="note"><b>New pass between analyse and rewrite:</b> a cheap "plan" call (gpt-4o-mini) returns this JSON. You can edit it before the expensive rewrite (gpt-4o) runs. The rewrite then fills the template from the bank, and your existing <code>applyTailoring()</code> guard verifies every line, reverting anything that adds a fact not in the bank.</div>`;
+}
+function genCv(){
+  const b=event.target;b.disabled=true;b.textContent="Rewriting… (≈20s in real life)";
+  setTimeout(()=>next(),1100);
+}
+
+// ============================ STEP 4 ============================
+function step4(){
+  const d=sc(), t=d.tailored;
+  const acc=Object.values(S.decisions).filter(x=>x==="n").length;
+  return `
+  <div class="legend">
+    <span><i style="background:rgba(11,111,134,.35)"></i>rewritten</span>
+    <span><i style="background:rgba(61,180,120,.5)"></i>new from bank</span>
+    <span><i style="background:rgba(142,120,255,.4)"></i>moved up</span>
+    <span><i style="background:#e7b3b3"></i>dropped</span>
+    <span class="muted">· Hover a line to accept ✓ or reject ✕ it. Click any tailored text to edit it.</span>
+  </div>
+  <div class="review">
+    <div><div class="colhead"><span>ORIGINAL · published /cv</span></div>${paper(false)}</div>
+    <div><div class="colhead"><span>TAILORED · ${esc(d.job.company)}</span><span>${acc?acc+" rejected":""}</span></div>${paper(true)}</div>
+    <div class="side">
+      <div class="panel">
+        <div class="label">ATS check</div>
+        <div class="cov"><span style="width:62px">Before</span><div class="track"><i style="width:${d.ats.before}%;background:${col(d.ats.before)}"></i></div><span>${d.ats.before}%</span></div>
+        <div class="cov"><span style="width:62px">After</span><div class="track"><i style="width:${d.ats.after}%;background:${col(d.ats.after)}"></i></div><span>${d.ats.after}%</span></div>
+        <div style="margin-top:10px">
+          ${[["✓","Single column, standard section headings"],["✓","Real text PDF (selectable, parseable)"],["✓","Contact details in the body, not a header"],["✓","Dates as 'Mon YYYY – Mon YYYY'"],["✓","Title line matches the job title"],["✓","No facts outside your bank (guard: 0 reverted)"],["⚠",`${d.reqs.filter(r=>r[2]==="missing").length} keywords missing on purpose (not in your bank)`]].map(c=>`<div class="chk"><i style="color:${c[0]==="✓"?"var(--ok)":"var(--warn)"}">${c[0]}</i>${c[1]}</div>`).join("")}
+        </div>
+      </div>
+      <div class="panel">
+        <div class="label">Changes</div>
+        <div style="font-size:12.5px;line-height:1.9">Title & summary rewritten<br>19 bullets rewritten<br>2 added from bank<br>10 dropped (older roles)<br>Skills re-ordered</div>
+        <div class="gap8" style="margin-top:12px">
+          <button class="btn ghost sm" onclick="S.decisions={};render()">Accept all</button>
+          <button class="btn ghost sm" onclick="toast('Regenerates only the lines you rejected')">↻ Redo rejected</button>
+        </div>
+      </div>
+      <button class="btn primary" style="justify-content:center" onclick="next()">Looks good: save & share →</button>
+      <div class="note"><b>Review UI:</b> each line keeps its source (<code>original #i</code> or <code>bank id</code>), so reject = revert to the original or remove a bank line. Edits made here belong to this application only. They never change your bank or /cv.</div>
+    </div>
+  </div>`;
+}
+function paper(tail){
+  const d=sc(), t=d.tailored;
+  let h=`<div class="paper"><div class="pname">HARIHARA SUBRAMANIAN GANESH</div>
+    <div class="ptitle ${tail?"chg":""}">${tail?esc(t.title):ORIG_TITLE}</div>
+    <div class="pcontact">hganesh0786@gmail.com · Alphen aan den Rijn, NL · linkedin.com/in/harihara-subramanian-ganesh · github.com/HVtechno</div>
+    <div class="psec">Professional summary</div><div class="${tail?"chg":""}" ${tail?'contenteditable="true"':""}>${tail?esc(t.summary):ORIG_SUMMARY}</div>
+    <div class="psec">Professional experience</div>`;
+  BASE_JOBS.forEach((j,ji)=>{
+    h+=`<div class="pjob"><div class="pjh">${j.role}<span>${j.when}</span></div><div class="porg">${j.org} · ${j.loc}</div><ul>`;
+    if(!tail){
+      const rows=TAILORED_JOBS[ji];
+      j.b.forEach((b,bi)=>{const dropped=rows.some(r=>r.o===bi&&r.k==="drop");h+=`<li class="${dropped?"drop":""}">${esc(b)}${dropped?'<span class="tag t-drop">dropped</span>':""}</li>`});
+    } else {
+      TAILORED_JOBS[ji].forEach((r,ri)=>{
+        if(r.k==="drop")return;
+        const key=ji+"-"+ri, rej=S.decisions[key]==="n";
+        if(rej&&r.o==null)return h+=`<li class="rej" style="color:#a2abbd;text-decoration:line-through">${esc(r.t)}<span class="ctl"><button class="y" onclick="dec('${key}','y')">↺</button></span></li>`;
+        const text=rej?j.b[r.o]:r.t;
+        const cls=rej?"":{chg:"chg",bank:"bank",mv:"moved",same:""}[r.k];
+        const tag=rej?'<span class="tag" style="background:#eee;color:#666">original</span>':{chg:'<span class="tag t-chg">rewritten</span>',bank:`<span class="tag t-bank">${r.src}</span>`,mv:'<span class="tag t-mv">moved up</span>',same:""}[r.k];
+        h+=`<li class="${cls}"><span contenteditable="true">${esc(text)}</span>${tag}${r.k!=="same"?`<span class="ctl"><button class="y" onclick="dec('${key}','y')" title="Accept">✓</button><button class="n" onclick="dec('${key}','n')" title="Reject">✕</button></span>`:""}</li>`;
+      });
+    }
+    h+=`</ul></div>`;
+  });
+  h+=`<div class="psec">Skills</div>`;
+  const skills = tail
+    ? [["Data & cloud","Azure Data Factory, Databricks, Kafka, Azure Synapse, Azure Functions, Azure Data Lake, Microsoft Fabric, AWS, Google Cloud"],["Languages","Python, PySpark, SQL, JavaScript, C#, VBScript"],["Data stores & BI","Azure SQL, PostgreSQL, Oracle, MongoDB, Power BI, Streamlit"],["Delivery","Azure DevOps CI/CD, Docker, Mentoring, Team Leadership, Agile / Scrum"],["Full-stack & AI","React, Next.js, FastAPI, Flask, Node.js, OpenAI, RAG, Agentic workflows"]]
+    : [["Languages","Python, PySpark, SQL, JavaScript, C#, VBScript"],["Data & cloud","Azure Synapse, Databricks, Azure Data Factory, Azure Functions, Azure Data Lake, Microsoft Fabric, Kafka, AWS, Google Cloud"],["Full-stack & AI","React, Next.js, FastAPI, Flask, Node.js, OpenAI, RAG, Agentic workflows"],["Data stores & BI","Azure SQL, PostgreSQL, MongoDB, Oracle, Power BI, Streamlit"],["Delivery","Azure DevOps CI/CD, Docker, Agile / Scrum, Team Leadership, Mentoring"]];
+  h+=skills.map(s=>`<div class="${tail?"moved":""}" style="margin:2px 0"><b>${s[0]}:</b> ${s[1]}</div>`).join("");
+  h+=`<div class="psec">Certifications</div><div>Azure Solutions Architect Expert · Azure Administrator Associate · Azure Security Engineer Associate · …</div><div class="psec">Education</div><div>Master's & Bachelor's in Electronics / Telecommunications</div></div>`;
+  return h;
+}
+function dec(k,v){if(v==="y")delete S.decisions[k];else S.decisions[k]="n";render()}
+
+// ============================ STEP 5 ============================
+function step5(){
+  const d=sc(), s=slug();
+  return `
+  <div class="alert ok" style="margin-bottom:16px">✓ <div>Saved as an application: <b>${esc(d.job.title)} · ${esc(d.job.company)}</b>. Your public /cv hasn't changed.</div></div>
+  <div class="share">
+    <div class="panel">
+      <div class="label">Links to send the recruiter</div>
+      <div style="font-size:12.5px;margin-top:4px">① Tailored CV (private)</div>
+      <div class="linkbox"><span>h2ganesh.com/cv/a/<b>${s}</b></span><button class="btn sm" onclick="toast('Copied')">Copy</button><button class="btn sm ghost" onclick="recruiter()">Preview as recruiter</button></div>
+      <div style="font-size:12.5px;margin-top:12px">② Portfolio, matched to this CV</div>
+      <div class="linkbox"><span>h2ganesh.com/?for=<b>${s}</b></span><button class="btn sm" onclick="toast('Copied')">Copy</button></div>
+      <p class="muted" style="font-size:11.5px">Opened through ② the portfolio's CV node and VeXa's "Download CV" serve <i>this</i> tailored version. Without the code, visitors see the normal /cv.</p>
+      <div class="label" style="margin-top:16px">Settings</div>
+      <div class="setting"><div>Link active<small>Turn off and both links return "not found"</small></div><button class="toggle ${S.link?"on":""}" onclick="S.link=!S.link;render()"></button></div>
+      <div class="setting"><div>Match the portfolio to this CV<small>Lets link ② switch the CV shown on the portfolio</small></div><button class="toggle ${S.linkPortfolio?"on":""}" onclick="S.linkPortfolio=!S.linkPortfolio;render()"></button></div>
+      <div class="setting"><div>Expires<small>Link switches off automatically</small></div><select class="input" onchange="S.expiry=this.value">${["30 days","60 days","90 days","Never"].map(o=>`<option ${o===S.expiry?"selected":""}>${o}</option>`).join("")}</select></div>
+      <div class="setting"><div>Hide phone number on this link<small>Show only email + LinkedIn to this recruiter</small></div><button class="toggle" onclick="this.classList.toggle('on')"></button></div>
+    </div>
+    <div class="col" style="display:flex;flex-direction:column;gap:16px">
+      <div class="panel">
+        <div class="label">Download for the application form</div>
+        <div class="gap8"><button class="btn" onclick="toast('Same PDF engine as /cv (react-pdf)')">⬇ PDF</button><button class="btn" onclick="toast('New: DOCX export, which some ATS parse better')">⬇ DOCX</button><button class="btn ghost" onclick="toast('Plain text for copy-paste forms')">⧉ Plain text</button></div>
+        <p class="muted" style="font-size:11.5px;margin-top:8px">File name: Harihara-Subramanian-CV-${d.job.title.replace(/[^A-Za-z]+/g,"-").replace(/-$/,"")}.pdf</p>
+      </div>
+      <div class="panel">
+        <div class="label">Make it my public CV</div>
+        <p style="font-size:12.5px;color:#c3cde2;margin-bottom:12px">Replaces /cv with this version. Your current CV is saved to History first, so you can roll back.</p>
+        <button class="btn warn" onclick="publishModal()">Publish to /cv…</button>
+      </div>
+      <div class="panel">
+        <div class="label">Track it</div>
+        <div class="gap8"><select class="input"><option>Status: Link sent</option><option>Applied</option><option>Interview</option><option>Offer</option><option>Rejected</option></select><span class="muted" style="font-size:12px">Views: 0 so far</span></div>
+      </div>
+    </div>
+  </div>
+  <div class="note"><b>New routes:</b> <code>POST /api/cv/applications</code> (save) · <code>PATCH …/[id]</code> (status, link on/off, expiry) · <code>POST …/[id]/publish</code> (copy to published + version) · page <code>/cv/a/[slug]</code> (noindex, counts views) · portfolio reads <code>?for=</code> server-side and passes that CV to the CV node and VeXa. Slugs are 12 random characters, not guessable.</div>`;
+}
+function publishModal(){
+  $("#modalBox").innerHTML=`<h2>Publish this version to /cv?</h2><p>Everyone who opens h2ganesh.com/cv will see the <b>${esc(sc().job.company)}</b> version. Your current public CV is saved in History as "Before ${esc(sc().job.company)} publish".</p>
+  <div class="gap8"><button class="btn primary" onclick="closeM();toast('Published (preview only)')">Publish</button><button class="btn ghost" onclick="closeM()">Cancel</button></div>`;
+  $("#modal").classList.add("show");
+}
+function recruiter(){
+  $("#modalBox").className="box recruiter";
+  $("#modalBox").innerHTML=`<div class="chrome" style="position:sticky"><div class="dots"><i></i><i></i><i></i></div><div class="url"><span class="lock">🔒</span> h2ganesh.com<b>/cv/a/${slug()}</b></div><button class="notes-t" onclick="closeM()">✕ close</button></div>
+  <div style="padding:16px 16px 4px;display:flex;gap:8px;justify-content:center"><span class="btn sm ghost">⬇ Download PDF</span><span class="btn sm ghost">View portfolio ↗</span></div>
+  <div style="padding:16px 20px 30px">${paper(true).replace(/contenteditable="true"/g,"").replace(/<span class="tag[^"]*"[^>]*>.*?<\/span>/g,"").replace(/<span class="ctl">.*?<\/span><\/span>/g,"").replace(/class="(chg|bank|moved)"/g,"")}</div>`;
+  $("#modal").classList.add("show");
+}
+function closeM(){$("#modal").classList.remove("show");setTimeout(()=>$("#modalBox").className="box",200)}
+$("#modal").onclick=e=>{if(e.target.id==="modal")closeM()};
+
+// ============================ BANK ============================
+function renderBank(){
+  $("#bankList").innerHTML=BANK.map((g,gi)=>`
+    <div class="acc ${gi===0?"open":""}" id="acc${gi}">
+      <header onclick="document.getElementById('acc${gi}').classList.toggle('open')"><h3 style="flex:1">${g.org}</h3><span class="c">${g.items.filter(i=>i[2]).length} on CV · ${g.items.length} in bank</span><span class="muted">▾</span></header>
+      <div class="body">
+        ${g.items.map(i=>`<div class="bi ${i[3]?"ex":""}"><span class="pub ${i[2]?"on":"off"}">${i[2]?"●":"○"}</span><div class="tx">${i[0].startsWith("(")?`<i class="muted">${i[0]}</i>`:esc(i[0])}<div class="tags">${i[1].map(t=>`<span>${t}</span>`).join("")}</div></div>
+          ${i[3]?'<button class="btn sm" onclick="toast(\'Marked as confirmed\')">✓ Confirm</button>':""}<button class="btn sm ghost" onclick="toast('Inline edit, like the CV editor')">Edit</button></div>`).join("")}
+        <button class="btn sm ghost" style="margin-top:10px" onclick="toast('Adds an empty item to edit')">+ Add item</button>
+      </div>
+    </div>`).join("");
+}
+
+// ============================ APPLICATIONS ============================
+function renderApps(){
+  const rows=[
+    ["Senior Data Engineer (Azure)","Northwind Payments",84,"Full rewrite","st-live","Link sent","nw7Kq2xP9mVt",3,"19 Dec"],
+    ["Lead Data Platform Architect","Lowlands Energy Group",61,"Stretch","st-int","Interview","lE4rT8bQ1zYw",7,"16 Dec"],
+    ["Unity Game Developer","Pixel Harbor Studios",14,"Feedback only","st-feedback","Not applied","—",0,"15 Dec"],
+    ["Azure Data Engineer","Contoso Retail",77,"Full rewrite","st-draft","Draft","—",0,"12 Dec"]];
+  $("#appRows").innerHTML=rows.map(r=>`<tr><td><b>${r[0]}</b></td><td>${r[1]}</td><td><span class="mono" style="color:${col(r[2])}">${r[2]}%</span></td><td class="ev">${r[3]}</td><td><span class="status ${r[4]}">${r[5]}</span></td><td class="mono ev" style="font-size:11px">${r[6]==="—"?"—":"/cv/a/"+r[6].slice(0,5)+"…"}</td><td class="mono">${r[7]}</td><td class="ev">${r[8]}</td><td><button class="btn sm ghost" onclick="toast('Opens the application at the Review step')">Open</button></td></tr>`).join("");
+}
+
+// ============================ RENDER ============================
+function render(){
+  document.querySelectorAll("[data-sc]").forEach(b=>b.classList.toggle("on",b.dataset.sc===S.sc));
+  renderSteps();
+  $("#stepBody").innerHTML=[null,step1,step2,step3,step4,step5][S.step]();
+}
+renderTabs();render();
+</script>
+</body>
+</html>

@@ -1,0 +1,51 @@
+About the job
+We’re looking for a Lead Data & AI Engineer to join our team in the Netherlands in a hybrid working mode. In this role, you will design and deliver advanced data solutions and AI-assisted capabilities on modern cloud platforms. You’ll build scalable data pipelines, optimize data quality and governance and enable ML feature engineering for analytics and intelligent applications. The role requires hands-on technical expertise in data engineering and AI integration while driving reliability, performance and security for enterprise-scale systems.
+
+Responsibilities
+
+* Design and implement robust data architectures using cloud-native technologies
+* Build large-scale ETL/ELT workflows to process heterogeneous datasets
+* Create data models optimized for AI/ML pipelines and advanced analytics
+* Develop streaming and batch pipelines leveraging tools like Azure Data Factory and Databricks
+* Operationalize ML solutions, integrating feature stores, model registries and inference endpoints
+* Collaborate with data scientists to deploy and monitor AI models using enterprise MLOps frameworks
+* Integrate GenAI-assisted development methods into data workflows for automation and efficiency
+* Ensure data governance, lineage, cataloging and quality frameworks across platforms
+* Optimize platform performance, manage compute cost efficiency and enable observability for critical workloads
+* Contribute to best practices, mentoring engineering teams in advanced data and AI engineering
+
+Requirements
+
+* Minimum 8+ years working in data engineering, with proven architecture and leadership experience
+* Advanced proficiency in SQL for performance tuning at large scale
+* Strong programming skills in Python, with applied experience in data engineering workflows
+* Expertise in PySpark for distributed data processing
+* Hands-on experience with Databricks, including Delta Lake and performance optimization
+* Knowledge of Azure Data Factory for orchestration of pipelines (ETL/ELT)
+* Familiarity with AI/ML pipeline development, including integration of models into production
+* Demonstrated exposure to Gen AI-assisted development workflows for accelerating data engineering tasks
+* Strong understanding of CI/CD processes for data and ML pipelines such as GitHub Actions, Azure DevOps
+* Ability to manage enterprise-scale solutions across global environments with compliance in mind
+
+Nice to have
+
+* Prompt Engineering knowledge and experience building RAG workflows
+* Familiarity with Microsoft Foundry platforms
+* Version control and CI/CD experience with GitHub
+* Understanding of ETL/ELT optimization patterns beyond Azure stack
+* Knowledge of data mesh or lakehouse architectural concepts
+* Hands-on exposure to dbt (data build tool), MKDocs and similar developer productivity tooling
+
+We offer
+
+* Flexible work: remote/hybrid where your role allows, plus up to 60 days a year working from other locations (additional approvals required)
+* Employee Stock Purchase Plan (ESPP): buy EPAM shares at a discount
+* Financial protection: pension scheme and employee insurances
+* 26 paid holidays: time to rest and recharge
+* Partner birth leave: 5 extra weeks, topped up to full pay and above the statutory minimum
+* Travel: NS Business Card (all weekday public transport, 40% off weekend trips) or mileage reimbursement for bike and car
+* Bike leasing: any bike, fully insured with maintenance and theft cover
+* Gym access: discounted fitness at 4,000+ locations nationwide
+* Employee Assistance Program: confidential support and counselling, 24/7, for personal, emotional, financial and work-related challenges
+* Career growth: leadership tracks, a clear assessment process, certification support (e.g., Microsoft Frontier Transformation Engineer, Anthropic Claude Certified Architect) and the chance to mentor others and help them grow
+* AI learning: build and apply your AI skills on international projects, supported by AI champions, monthly ThursdAI meetups and AI conferences

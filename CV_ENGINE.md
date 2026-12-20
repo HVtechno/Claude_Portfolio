@@ -1,0 +1,53 @@
+# CV Engine — tailored CVs, letters and private application links
+
+An add-on to the private CV editor. Nothing existing was changed: every file below is new.
+
+## Use it
+- **Phone app:** `https://h2ganesh.com/cv/studio` — same password as `/cv/edit`.
+  On iPhone: Safari → Share → *Add to Home Screen* to open it like an app.
+- **Flow:** paste a job → *Check my fit* → *Generate tailored CV* → cover / motivation letter → *Share link*.
+- **Recruiter link:** `/cv/a/<slug>` — tailored CV + the letters you switch on. Never indexed, never on `/cv`.
+- **Portfolio link:** `/?for=<slug>` — on that visitor's browser the portfolio's CV and PDF show the tailored
+  version. `/?for=none` clears it. If the application is switched off, they see the normal public CV.
+
+## One-time setup
+1. Supabase → SQL Editor → run `supabase/cv_engine.sql` (creates `cv_applications`, `cv_engine_jobs`), then `supabase/cv_engine_memory.sql` (creates `cv_engine_memory`, `cv_engine_terms`).
+2. Render env vars (already there for the rest of the site): `OPENAI_API_KEY`, `SUPABASE_URL`,
+   `SUPABASE_SERVICE_ROLE_KEY`, `CV_ADMIN_PASSWORD`.
+   Optional: `OPENAI_ENGINE_FAST` (default `gpt-4o-mini`), `OPENAI_ENGINE_WRITER` (default `gpt-4o`),
+   `CV_ENGINE_AI=off` to run the engine without AI.
+
+## Test it on real jobs (your machine)
+```
+npx tsx scripts/engine-test.ts              # 15 regression jobs + up to 50 live jobs, with AI
+npx tsx scripts/engine-test.ts --no-ai      # free, engine only
+```
+Add your own jobs (LinkedIn, recruiter messages) as `.txt` files in `Claude outputs/linkedin-jobs/`.
+Report: `Claude outputs/engine-test-report.html`.
+
+## How it works
+| Step | Who | File |
+|---|---|---|
+| Skills dictionary (aliases, related skills, profession check) | code | `lib/cv/engine/dictionary.ts` |
+| Career graph from the published CV (years, recency per skill) | code | `lib/cv/engine/graph.ts` |
+| Read the job (structured requirements; unknown terms still count) | AI (gpt-4o-mini) + code | `lib/cv/engine/reader.ts` |
+| Fit score + caps (wrong profession, Dutch required, missing must-haves) | code | `lib/cv/engine/match.ts` |
+| Pick the lines (weighted set cover, 2 pages, ≥2 bullets per role) | code | `lib/cv/engine/match.ts` |
+| Reword selected lines in the job's words | AI (gpt-4o) | `lib/cv/engine/writer.ts` |
+| Honesty guard: no new tools / numbers / employers / clichés | code | `lib/cv/engine/writer.ts` |
+| Recruiter critique: inflated lines go back to the original | AI (gpt-4o-mini) | `lib/cv/engine/writer.ts` |
+| Cover + motivation letters (plan by code, written by AI, checked by code) | AI + code | `lib/cv/engine/letters.ts` |
+| Prompts | — | `lib/cv/engine/ai.ts` |
+
+## Close the gaps, memory and publishing
+- After **Check my fit**, tap **Answer all**: every question on one page (❓ tools you might have, 📎 skills without proof, 🔍 lines the AI found in your CV, quote checked by code, 📚 new terms for the dictionary).
+- **Re-optimize** writes new lines only from your words (no new numbers or skills, checked by code), you edit them, then **Apply**. Only this recruiter's tailored CV changes; your public /cv and CV draft are not touched.
+- Answers are remembered (`cv_engine_memory`), so similar jobs don't ask again. Approved terms go to `cv_engine_terms`. See and forget them under **My skills → What the engine has learned**.
+- **Publish this CV on my portfolio** (tailored CV and letter screens) is off by default. Turning it on asks first, then uses the editor's normal Publish: /cv and the CV draft become this tailored CV, and earlier versions stay in History. Letters are never published.
+
+## New files
+`lib/cv/engine/*` · `app/api/cv/engine/*` · `app/api/cv/a/[slug]/pdf/route.ts` · `app/cv/studio/page.tsx` ·
+`app/cv/a/[slug]/page.tsx` · `components/cv/engine/*` · `middleware.ts` · `supabase/cv_engine.sql` · `supabase/cv_engine_memory.sql` · `lib/cv/engine/gaps.ts` · `app/api/cv/engine/{gaps,gaps/draft,gaps/apply,memory}` ·
+`scripts/engine-test.ts` · `CV_ENGINE.md`
+
+To remove the feature completely, delete those files. Nothing else depends on them.

@@ -1,0 +1,1043 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="theme-color" content="#06070d" />
+<title>CV Tailor · mobile preview</title>
+<style>
+:root{
+  --hue:190;--ink:#eaf0fb;--muted:#8592ac;--stroke:rgba(120,140,190,.16);
+  --accent:hsl(var(--hue),85%,62%);--ok:#3ddc97;--warn:#ffb547;--bad:#ff6b7d;--rel:#8ea8ff;--note:#ffd166;
+  --card:rgba(20,27,46,.78);--card2:#121a2d;
+  --sans:-apple-system,BlinkMacSystemFont,"SF Pro Text","Inter","Segoe UI",Roboto,sans-serif;
+  --display:-apple-system,BlinkMacSystemFont,"SF Pro Display","Space Grotesk","Inter",sans-serif;
+  --mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace;
+}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%}
+body{background:#05060b;color:var(--ink);font-family:var(--sans);-webkit-font-smoothing:antialiased;font-size:15px;line-height:1.45}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
+input,textarea,select{font:inherit;font-size:16px;color:var(--ink)}
+
+/* ---------- stage: phone frame on desktop, full screen on a phone ---------- */
+.stage{min-height:100%;display:flex;justify-content:center;align-items:flex-start;gap:36px;padding:28px 20px}
+.device{position:relative;width:390px;height:844px;border-radius:52px;overflow:hidden;flex:none;
+  background:#070a14;box-shadow:0 0 0 11px #1a1f2c,0 0 0 13px #2b3244,0 40px 90px rgba(0,0,0,.6)}
+.device::before{content:"";position:absolute;inset:0;z-index:0;pointer-events:none;
+  background:radial-gradient(500px 420px at 50% 10%,hsla(var(--hue),65%,22%,.55),transparent 65%),
+             radial-gradient(520px 500px at 50% 115%,hsla(calc(var(--hue) + 45),70%,24%,.45),transparent 60%)}
+.island{position:absolute;top:11px;left:50%;transform:translateX(-50%);width:120px;height:34px;border-radius:20px;background:#000;z-index:80}
+.statusbar{position:absolute;top:0;left:0;right:0;height:50px;z-index:70;display:flex;justify-content:space-between;align-items:center;padding:6px 32px 0;font-weight:600;font-size:15px}
+.statusbar .r{display:flex;gap:6px;font-size:12px;align-items:center}
+.top{--top:50px}
+
+.appbar{position:absolute;top:50px;left:0;right:0;z-index:40;padding:6px 18px 10px;background:linear-gradient(180deg,rgba(7,10,20,.96),rgba(7,10,20,.82));backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
+.appbar .r1{display:flex;align-items:center;gap:10px;min-height:40px}
+.appbar h1{font-family:var(--display);font-size:28px;font-weight:700;letter-spacing:-.02em;flex:1}
+.appbar h2{font-size:17px;font-weight:600;flex:1;text-align:center}
+.icon-btn{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;font-size:18px;color:var(--accent)}
+.icon-btn.bg{background:rgba(255,255,255,.07);color:var(--ink);font-size:16px}
+.back{color:var(--accent);font-size:17px;display:flex;align-items:center;gap:2px;min-width:70px}
+.prog{display:flex;gap:5px;margin-top:8px}
+.prog i{flex:1;height:4px;border-radius:4px;background:rgba(255,255,255,.1)}
+.prog i.on{background:var(--accent)}
+.prog i.done{background:hsla(var(--hue),70%,55%,.5)}
+.steplbl{font-size:12px;color:var(--muted);text-align:center;margin-top:6px}
+
+.scroll{position:absolute;inset:0;overflow-y:auto;overflow-x:hidden;z-index:10;padding:var(--pt,120px) 16px var(--pb,110px);-webkit-overflow-scrolling:touch;scrollbar-width:none}
+.scroll::-webkit-scrollbar{display:none}
+
+.tabbar{position:absolute;left:0;right:0;bottom:0;z-index:40;display:flex;padding:8px 6px 28px;background:rgba(9,12,22,.9);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);border-top:1px solid var(--stroke)}
+.tabbar button{flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;font-size:10.5px;color:var(--muted);padding:4px 0;position:relative}
+.tabbar button .ic{font-size:21px;line-height:1;height:24px}
+.tabbar button.on{color:var(--accent)}
+.tabbar .dot{position:absolute;top:0;right:calc(50% - 20px);background:var(--bad);color:#fff;font-size:9.5px;border-radius:10px;padding:0 5px;font-weight:700}
+
+.cta{position:absolute;left:0;right:0;bottom:0;z-index:45;padding:12px 16px 30px;background:linear-gradient(180deg,rgba(7,10,20,0),rgba(7,10,20,.95) 30%);display:flex;gap:10px}
+.btn{min-height:50px;border-radius:14px;padding:0 18px;font-weight:600;font-size:16px;display:inline-flex;align-items:center;justify-content:center;gap:8px;background:rgba(255,255,255,.08);color:var(--ink);transition:transform .08s}
+.btn:active{transform:scale(.97)}
+.btn.primary{background:var(--accent);color:#04121a}
+.btn.full{width:100%}
+.btn.grow{flex:1}
+.btn.warn{background:rgba(255,181,71,.14);color:var(--warn)}
+.btn.danger{background:rgba(255,107,125,.14);color:var(--bad)}
+.btn.sm{min-height:38px;font-size:14px;border-radius:11px;padding:0 13px}
+.btn:disabled{opacity:.4}
+
+/* ---------- content ---------- */
+.card{background:var(--card);border:1px solid var(--stroke);border-radius:18px;padding:16px;margin-bottom:12px}
+.sec{font-size:12.5px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin:20px 4px 8px}
+.sec:first-child{margin-top:4px}
+.muted{color:var(--muted)}
+.small{font-size:13px}
+.xs{font-size:12px}
+.row{display:flex;align-items:center;gap:10px}
+.grow{flex:1;min-width:0}
+.mono{font-family:var(--mono)}
+.list{background:var(--card);border:1px solid var(--stroke);border-radius:18px;overflow:hidden;margin-bottom:12px}
+.li{display:flex;align-items:center;gap:12px;padding:14px 16px;min-height:56px;width:100%;text-align:left}
+.li+.li{border-top:1px solid rgba(120,140,190,.1)}
+.li .chev{color:var(--muted);font-size:18px}
+.li .t{font-weight:600}
+.li .s{font-size:13px;color:var(--muted)}
+.ic-tile{width:38px;height:38px;border-radius:11px;display:grid;place-items:center;font-size:19px;flex:none}
+
+.hero{border-radius:22px;padding:18px;background:linear-gradient(140deg,hsla(var(--hue),70%,32%,.55),hsla(calc(var(--hue) + 60),60%,28%,.45));border:1px solid hsla(var(--hue),70%,60%,.3);margin-bottom:12px}
+.hero h3{font-size:20px;font-family:var(--display);font-weight:700;margin-bottom:4px}
+.tiles{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px}
+.tile{background:rgba(5,8,16,.45);border:1px solid rgba(255,255,255,.1);border-radius:16px;padding:14px 12px;text-align:left;min-height:84px;display:flex;flex-direction:column;justify-content:space-between}
+.tile .e{font-size:22px}
+.tile b{font-size:14.5px;font-weight:600}
+.tile small{font-size:11.5px;color:#b5c1da}
+.tile.big{grid-column:1/-1;flex-direction:row;align-items:center;gap:12px;background:var(--accent);color:#04121a;min-height:62px}
+.tile.big small{color:#0b3a48}
+
+.chips{display:flex;gap:8px;overflow-x:auto;padding:2px 2px 6px;scrollbar-width:none}
+.chips::-webkit-scrollbar{display:none}
+.chip{flex:none;border:1px solid var(--stroke);background:rgba(255,255,255,.04);border-radius:100px;padding:8px 13px;font-size:13px;white-space:nowrap}
+.chip.on{border-color:var(--accent);background:hsla(var(--hue),60%,30%,.45)}
+.badge{display:inline-flex;align-items:center;gap:4px;font-size:11.5px;border-radius:100px;padding:3px 9px;font-weight:600;white-space:nowrap}
+.b-ok{color:var(--ok);background:rgba(61,220,151,.12)}
+.b-warn{color:var(--warn);background:rgba(255,181,71,.12)}
+.b-bad{color:var(--bad);background:rgba(255,107,125,.12)}
+.b-rel{color:var(--rel);background:rgba(142,168,255,.13)}
+.b-acc{color:var(--accent);background:hsla(var(--hue),70%,50%,.15)}
+.b-mut{color:var(--muted);background:rgba(255,255,255,.07)}
+
+textarea.in,input.in{width:100%;background:#0b1020;border:1px solid #232a3e;border-radius:14px;padding:13px 14px;outline:none}
+textarea.in{min-height:190px;line-height:1.5;resize:none}
+.in:focus{border-color:var(--accent)}
+.field{margin-bottom:10px}
+.field label{display:block;font-size:12.5px;color:var(--muted);margin:0 4px 6px}
+
+.log{font-family:var(--mono);font-size:12px;color:#9fb0cf;line-height:1.8}
+.log div{opacity:0;animation:in .3s forwards}
+.log .ok{color:var(--ok)}
+@keyframes in{to{opacity:1}}
+
+/* fit */
+.score{display:flex;align-items:center;gap:16px}
+.ring{position:relative;width:112px;height:112px;flex:none}
+.ring svg{transform:rotate(-90deg)}
+.ring .v{position:absolute;inset:0;display:grid;place-items:center;text-align:center}
+.ring b{font-family:var(--display);font-size:34px;font-weight:700;line-height:1}
+.ring span{display:block;font-size:10px;color:var(--muted);letter-spacing:.08em;margin-top:2px}
+.verdict{font-family:var(--display);font-size:19px;font-weight:700;line-height:1.2}
+.bar{height:7px;border-radius:10px;background:rgba(255,255,255,.07);overflow:hidden}
+.bar i{display:block;height:100%;border-radius:10px}
+.dim{margin:10px 0}
+.dim .t{display:flex;justify-content:space-between;font-size:13.5px;margin-bottom:5px}
+.alert{display:flex;gap:10px;padding:12px 14px;border-radius:14px;font-size:13.5px;margin-bottom:10px}
+.a-warn{background:rgba(255,181,71,.09);border:1px solid rgba(255,181,71,.28)}
+.a-bad{background:rgba(255,107,125,.09);border:1px solid rgba(255,107,125,.3)}
+.a-ok{background:rgba(61,220,151,.08);border:1px solid rgba(61,220,151,.28)}
+.req{display:flex;align-items:flex-start;gap:10px;padding:12px 16px}
+.req+.req{border-top:1px solid rgba(120,140,190,.1)}
+.req .ev{font-size:12.5px;color:var(--muted);margin-top:2px}
+.req .imp{font-size:10.5px;color:var(--muted);font-family:var(--mono)}
+details>summary{list-style:none;cursor:pointer}
+details>summary::-webkit-details-marker{display:none}
+.sum{display:flex;align-items:center;justify-content:space-between;padding:14px 16px;font-weight:600}
+.sum::after{content:"⌄";color:var(--muted);font-size:18px;transition:.2s}
+details[open] .sum::after{transform:rotate(180deg)}
+.q{padding:14px 16px}
+.q+.q{border-top:1px solid rgba(120,140,190,.1)}
+.q .btns{display:flex;gap:8px;margin-top:10px}
+
+/* plan */
+.kv .k{font-size:12px;color:var(--muted);margin-bottom:3px}
+.kv .v{font-size:14.5px;margin-bottom:12px}
+.kv .v:last-child{margin-bottom:0}
+.act{font-size:11px;font-weight:700;padding:3px 8px;border-radius:7px}
+.Expand{background:rgba(61,220,151,.14);color:var(--ok)}
+.Rewrite{background:hsla(var(--hue),70%,50%,.16);color:var(--accent)}
+.Condense{background:rgba(255,181,71,.14);color:var(--warn)}
+.editable{border-bottom:1px dashed var(--accent);padding-bottom:1px}
+
+/* review */
+.seg{display:flex;background:rgba(255,255,255,.06);border-radius:11px;padding:3px;margin-bottom:12px}
+.seg button{flex:1;padding:8px 0;border-radius:9px;font-size:13.5px;font-weight:600;color:var(--muted)}
+.seg button.on{background:rgba(255,255,255,.14);color:var(--ink)}
+.chg{background:var(--card);border:1px solid var(--stroke);border-radius:18px;padding:14px;margin-bottom:10px;transition:.25s}
+.chg .where{display:flex;justify-content:space-between;align-items:center;font-size:12px;color:var(--muted);margin-bottom:8px}
+.chg .before{font-size:13.5px;color:#8f9bb5;text-decoration:line-through;text-decoration-color:rgba(255,107,125,.55);margin-bottom:8px}
+.chg .after{font-size:15px;line-height:1.5}
+.chg .acts{display:flex;gap:8px;margin-top:12px}
+.chg.kept{border-color:rgba(61,220,151,.45)}
+.chg.reverted{border-color:rgba(255,107,125,.4)}
+.chg.kept .acts,.chg.reverted .acts{display:none}
+.chg .res{display:none;margin-top:10px;font-size:13px;font-weight:600;align-items:center;justify-content:space-between}
+.chg.kept .res,.chg.reverted .res{display:flex}
+.progline{display:flex;justify-content:space-between;font-size:13px;color:var(--muted);margin:0 4px 8px}
+
+.paper{background:#fff;color:#1b2233;border-radius:12px;padding:18px 16px;font-size:12px;line-height:1.5}
+.paper .pn{font-weight:800;font-size:16px;color:#0e1424}
+.paper .pt{font-weight:600;color:#3a4a6b;font-size:12px;margin:2px 0 4px}
+.paper .pc{font-size:10px;color:#6a7690;margin-bottom:8px}
+.paper .ps{font-size:10px;letter-spacing:.13em;text-transform:uppercase;color:#0b6f86;font-weight:800;border-bottom:1px solid #dbe3ef;padding-bottom:3px;margin:12px 0 6px}
+.paper .pj{font-weight:700;color:#0e1424;margin-top:8px;display:flex;justify-content:space-between;gap:6px}
+.paper .pj span{font-weight:500;font-size:10px;color:#6a7690;white-space:nowrap}
+.paper .po{font-size:10.5px;color:#3a4a6b}
+.paper ul{padding-left:14px}
+.paper li{margin:3px 0;border-radius:4px;padding:1px 3px}
+.paper .h-chg{background:#e3f3f7}
+.paper .h-bank{background:#dcf5e7}
+.paper .h-mv{background:#ece8ff}
+.paper .tapline{cursor:pointer}
+
+/* share */
+.linkcard{background:#0b1020;border:1px solid #232a3e;border-radius:14px;padding:12px 14px;font-family:var(--mono);font-size:13px;word-break:break-all;margin:6px 0 10px}
+.linkcard b{color:var(--accent);font-weight:500}
+.toggle{width:51px;height:31px;border-radius:31px;background:#39415a;position:relative;flex:none;transition:.2s}
+.toggle::after{content:"";position:absolute;top:2px;left:2px;width:27px;height:27px;border-radius:50%;background:#fff;transition:.2s;box-shadow:0 2px 4px rgba(0,0,0,.3)}
+.toggle.on{background:var(--ok)}.toggle.on::after{left:22px}
+
+/* apps & bank */
+.app{display:block;width:100%;text-align:left}
+.app .top{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
+.app h4{font-size:16px;font-weight:600}
+.app .meta{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.fitpill{font-family:var(--display);font-weight:700;font-size:18px}
+.bi{padding:13px 16px;display:flex;gap:10px;align-items:flex-start}
+.bi+.bi{border-top:1px solid rgba(120,140,190,.1)}
+.bi .tags{display:flex;gap:5px;flex-wrap:wrap;margin-top:6px}
+.bi .tags span{font-size:11px;color:#9fb0cf;background:rgba(255,255,255,.06);border-radius:6px;padding:1px 7px}
+.bi.rev{box-shadow:inset 3px 0 0 var(--note)}
+.pubdot{font-size:12px;margin-top:3px}
+
+/* sheets */
+.sheet-wrap{position:absolute;inset:0;z-index:90;background:rgba(0,0,0,.5);opacity:0;pointer-events:none;transition:.25s}
+.sheet-wrap.show{opacity:1;pointer-events:auto}
+.sheet{position:absolute;left:0;right:0;bottom:0;background:#111829;border-radius:24px 24px 0 0;padding:8px 18px 34px;transform:translateY(100%);transition:.3s cubic-bezier(.2,.8,.2,1);max-height:88%;overflow-y:auto}
+.sheet-wrap.show .sheet{transform:none}
+.grab{width:38px;height:5px;border-radius:5px;background:#3a4258;margin:0 auto 12px}
+.sheet h3{font-size:19px;font-weight:700;margin-bottom:6px}
+.share-row{display:flex;gap:14px;overflow-x:auto;padding:6px 2px 14px;scrollbar-width:none}
+.share-row::-webkit-scrollbar{display:none}
+.share-row div{flex:none;width:64px;text-align:center;font-size:11px;color:#c9d3ea}
+.share-row i{display:grid;place-items:center;width:60px;height:60px;border-radius:15px;font-style:normal;font-size:28px;margin-bottom:5px}
+.msgprev{background:#0b1020;border-radius:14px;padding:12px 14px;font-size:13.5px;color:#c9d3ea;white-space:pre-line}
+
+.toast{position:absolute;left:50%;top:100px;transform:translateX(-50%) translateY(-14px);opacity:0;z-index:120;pointer-events:none;background:rgba(30,38,60,.96);border-radius:14px;padding:10px 16px;font-size:13.5px;transition:.25s;max-width:330px;text-align:center;box-shadow:0 10px 30px rgba(0,0,0,.4)}
+.toast.show{opacity:1;transform:translateX(-50%)}
+
+/* desktop notes beside the phone */
+.notes{width:360px;flex:none;position:sticky;top:28px}
+.notes .hd{font-family:var(--mono);font-size:11px;letter-spacing:.14em;color:var(--note);text-transform:uppercase;margin-bottom:10px}
+.notes .nt{background:rgba(255,209,102,.06);border:1px solid rgba(255,209,102,.25);border-radius:16px;padding:16px 18px;font-size:13.5px;color:#efe2bd;line-height:1.6}
+.notes .nt b{color:var(--note)}
+.notes .nt code{font-family:var(--mono);font-size:12px;background:rgba(255,255,255,.07);padding:0 5px;border-radius:5px;color:#fff}
+.notes .nt p+p{margin-top:10px}
+.notes .demo{margin-top:16px}
+.notes .demo .chips{flex-wrap:wrap}
+.notes .lg{margin-top:16px;font-size:12.5px;color:var(--muted);line-height:1.6}
+.notes-btn{display:none}
+
+/* =================== v2 visual layer =================== */
+.device{--ai1:#8b5cff;--ai2:#22d3ee;--ai:linear-gradient(100deg,var(--ai1),var(--ai2))}
+.aurora{position:absolute;inset:0;z-index:0;pointer-events:none;overflow:hidden}
+.aurora i{position:absolute;border-radius:50%;filter:blur(60px);opacity:.55;mix-blend-mode:screen;transition:background 1s}
+.aurora i:nth-child(1){width:340px;height:340px;top:-90px;left:-90px;background:hsla(var(--hue),90%,55%,.55);animation:fa 16s ease-in-out infinite alternate}
+.aurora i:nth-child(2){width:300px;height:300px;top:80px;right:-120px;background:hsla(calc(var(--hue) + 70),90%,58%,.4);animation:fb 19s ease-in-out infinite alternate}
+.aurora i:nth-child(3){width:360px;height:360px;bottom:-140px;left:10px;background:hsla(calc(var(--hue) - 60),85%,50%,.3);animation:fa 23s ease-in-out infinite alternate-reverse}
+@keyframes fa{to{transform:translate(60px,40px) scale(1.15)}}@keyframes fb{to{transform:translate(-50px,60px) scale(1.2)}}
+.device::before{display:none}
+
+.appbar{background:linear-gradient(180deg,rgba(7,9,18,.88) 0%,rgba(7,9,18,.55) 75%,rgba(7,9,18,0) 100%);backdrop-filter:blur(18px) saturate(1.4);-webkit-backdrop-filter:blur(18px) saturate(1.4);padding-bottom:14px}
+.hello{font-size:13px;color:#aab6d0;margin-bottom:2px;display:flex;align-items:center;gap:6px}
+.appbar h1{font-size:32px;background:linear-gradient(95deg,#fff 20%,hsl(var(--hue),95%,78%) 70%,hsl(calc(var(--hue) + 60),95%,78%));-webkit-background-clip:text;background-clip:text;color:transparent}
+.avatar{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;font-weight:700;font-size:14px;color:#fff;background:conic-gradient(from 200deg,hsl(var(--hue),85%,55%),hsl(calc(var(--hue) + 80),85%,60%),hsl(var(--hue),85%,55%));box-shadow:0 0 0 2px rgba(255,255,255,.12),0 6px 18px hsla(var(--hue),80%,50%,.45)}
+
+.card,.list{background:linear-gradient(160deg,rgba(28,36,60,.72),rgba(14,19,34,.72)) padding-box,linear-gradient(140deg,rgba(255,255,255,.16),rgba(255,255,255,.03) 40%,hsla(var(--hue),80%,60%,.18)) border-box;border:1px solid transparent;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);box-shadow:0 10px 30px rgba(0,0,0,.25)}
+.sec{color:#9fb0cf}
+.hero{position:relative;overflow:hidden;background:linear-gradient(135deg,hsla(var(--hue),80%,45%,.55),hsla(calc(var(--hue) + 70),75%,40%,.45)) padding-box,linear-gradient(135deg,rgba(255,255,255,.35),rgba(255,255,255,.05)) border-box;border:1px solid transparent;box-shadow:0 18px 40px hsla(var(--hue),80%,30%,.35)}
+.hero::after{content:"";position:absolute;width:220px;height:220px;right:-70px;top:-90px;border-radius:50%;background:radial-gradient(circle,rgba(255,255,255,.25),transparent 65%)}
+.tile{background:rgba(6,9,20,.38);border-color:rgba(255,255,255,.14);backdrop-filter:blur(6px)}
+.tile.big{background:#fff;color:#0b1020}.tile.big small{color:#4a5670}
+
+.tabbar{left:14px;right:14px;bottom:20px;border-radius:28px;padding:9px 6px 9px;background:rgba(18,24,42,.72);border:1px solid rgba(255,255,255,.1);box-shadow:0 12px 40px rgba(0,0,0,.5);backdrop-filter:blur(22px) saturate(1.5);-webkit-backdrop-filter:blur(22px) saturate(1.5)}
+.tabbar button.on .ic{filter:drop-shadow(0 0 8px hsla(var(--hue),90%,60%,.8))}
+.tabbar button.on::before{content:"";position:absolute;inset:-3px 10px;border-radius:18px;background:hsla(var(--hue),80%,55%,.16);z-index:-1}
+.cta{background:linear-gradient(180deg,rgba(7,9,18,0),rgba(7,9,18,.92) 35%)}
+.btn.primary{background:linear-gradient(100deg,hsl(var(--hue),90%,62%),hsl(calc(var(--hue) + 40),90%,66%));color:#071018;box-shadow:0 8px 22px hsla(var(--hue),90%,55%,.35)}
+
+/* AI language: everything the AI does uses this gradient + ✨ */
+.ai-pill{display:inline-flex;align-items:center;gap:4px;font-size:11px;font-weight:700;color:#fff;background:var(--ai);border-radius:100px;padding:3px 9px;white-space:nowrap}
+.btn.ai{background:var(--ai);color:#fff;box-shadow:0 8px 24px rgba(139,92,255,.35)}
+.btn.ai-soft{background:linear-gradient(100deg,rgba(139,92,255,.18),rgba(34,211,238,.18));color:#d9ccff;border:1px solid rgba(139,92,255,.35)}
+.ai-card{position:relative;border-radius:18px;padding:16px;margin-bottom:12px;background:linear-gradient(160deg,rgba(40,28,80,.75),rgba(10,30,48,.75)) padding-box,var(--ai) border-box;border:1px solid transparent;box-shadow:0 10px 34px rgba(139,92,255,.22)}
+.ai-card .hd{display:flex;align-items:center;gap:8px;margin-bottom:8px;font-weight:700}
+.ai-text{background:var(--ai);-webkit-background-clip:text;background-clip:text;color:transparent;font-weight:700}
+.why{margin-top:8px;font-size:12.5px;color:#b9a8ff;display:flex;gap:6px}
+.stage-row{display:flex;gap:12px;align-items:flex-start;padding:12px 0}
+.stage-row+.stage-row{border-top:1px solid rgba(255,255,255,.07)}
+.stage-row .dotx{width:26px;height:26px;border-radius:50%;flex:none;display:grid;place-items:center;font-size:13px;background:rgba(255,255,255,.08);color:var(--muted)}
+.stage-row.run .dotx{background:var(--ai);color:#fff;animation:pulse 1s infinite}
+.stage-row.done .dotx{background:rgba(61,220,151,.2);color:var(--ok)}
+.stage-row.wait{opacity:.45}
+@keyframes pulse{50%{box-shadow:0 0 0 6px rgba(139,92,255,.25)}}
+.opt{border:1px solid var(--stroke);border-radius:14px;padding:12px 14px;margin-bottom:10px;font-size:14px;cursor:pointer;background:rgba(255,255,255,.03)}
+.opt.on{border-color:var(--ai1);background:rgba(139,92,255,.12)}
+.opt .xs{margin-bottom:4px}
+.skill-chip{display:inline-flex;align-items:center;gap:6px;background:rgba(255,255,255,.07);border-radius:100px;padding:6px 6px 6px 12px;font-size:13.5px;margin:0 6px 8px 0}
+.skill-chip button{width:20px;height:20px;border-radius:50%;background:rgba(255,255,255,.1);font-size:11px;color:var(--muted)}
+.rowedit{display:flex;gap:8px;align-items:center;margin-bottom:8px}
+.rowedit .in{padding:11px 12px}
+.del{width:36px;height:36px;border-radius:10px;background:rgba(255,107,125,.12);color:var(--bad);flex:none}
+.section-ic{width:38px;height:38px;border-radius:12px;display:grid;place-items:center;font-size:18px;flex:none;background:hsla(var(--hue),70%,50%,.18)}
+.typing::after{content:"▍";animation:blink 1s infinite;color:var(--ai2)}
+@keyframes blink{50%{opacity:0}}
+
+@media (max-width:820px){ .notes{display:none} }
+@media (max-width:500px){
+  .stage{padding:0;display:block}
+  .device{width:100vw;height:100dvh;border-radius:0;box-shadow:none}
+  .island,.statusbar{display:none}
+  .appbar{top:0;padding-top:calc(env(safe-area-inset-top) + 6px)}
+  .device{--sat:env(safe-area-inset-top)}
+  .scroll{padding-top:calc(var(--pt,120px) - 50px + env(safe-area-inset-top))}
+  .notes-btn{display:grid}
+}
+</style>
+</head>
+<body>
+<div class="stage">
+  <div class="device" id="device">
+    <div class="aurora"><i></i><i></i><i></i></div>
+    <div class="island"></div>
+    <div class="statusbar"><span>9:41</span><span class="r">●●●● 5G ▮▮▮▯</span></div>
+    <header class="appbar" id="appbar"></header>
+    <main class="scroll" id="scroll"></main>
+    <div class="cta" id="cta"></div>
+    <nav class="tabbar" id="tabbar"></nav>
+    <div class="sheet-wrap" id="sheetWrap" onclick="if(event.target===this)closeSheet()"><div class="sheet" id="sheet"></div></div>
+    <div class="toast" id="toast"></div>
+  </div>
+
+  <aside class="notes">
+    <div class="hd">● Build notes for this screen</div>
+    <div class="nt" id="notes"></div>
+    <div class="demo">
+      <div class="hd">Demo job</div>
+      <div class="chips" id="demoChips"></div>
+    </div>
+    <div class="lg">This is a clickable mock. On a real iPhone it fills the screen, and you can add it to your Home Screen so it opens like an app. Nothing here touches your live site.</div>
+  </aside>
+</div>
+
+<script>
+// =====================================================================
+// DATA
+// =====================================================================
+const BASE_JOBS = [
+  {org:"ING Netherlands",short:"ING",role:"Senior Data Engineer",when:"Oct 2025 – Present",loc:"Amsterdam",b:[
+    "Engineered Python-based ETL pipelines using XFBs, SFTP, Kafka and SQL for robust data processing.",
+    "Automated data-analytics workflows, significantly reducing manual tasks and improving operational efficiency.",
+    "Oversaw ETL deployment and maintenance on Azure within the Security & DevOps team.",
+    "Built SharePoint-based workflow automation in compliance with security protocols.",
+    "Created monitoring dashboards with Python, React.js and Power BI for ETL and data-quality oversight."]},
+  {org:"Ebicus B.V.",short:"Ebicus",role:"Senior Python Data Engineer",when:"Jan 2025 – Sep 2025",loc:"Amsterdam",b:[
+    "Crafted end-to-end data solutions on Azure with seamless integration and optimized workflows.",
+    "Built reusable Python ETL scripts, boosting data-processing speed by 30% and cutting manual effort by 50%.",
+    "Implemented Azure Functions to streamline ETL, reducing processing costs by 25% and increasing throughput by 40%.",
+    "Engineered a web-based ETL monitoring tool, improving data-quality enforcement with 40% faster performance reports."]},
+  {org:"Dynamic People B.V.",short:"Dynamic People",role:"Senior Azure Data Engineer",when:"Jul 2024 – Dec 2024",loc:"Amsterdam",b:[
+    "Optimized ingestion and transformation with Azure Synapse, Databricks and PySpark; integrated 10+ sources and improved Power BI refresh efficiency by 30%.",
+    "Led a team of two junior engineers building and maintaining CI/CD pipelines in Azure DevOps for Synapse and Databricks.",
+    "Enhanced pipeline reliability for financial reporting, reducing manual effort by 60% and improving efficiency by up to 40%."]},
+  {org:"Anheuser-Busch InBev",short:"AB InBev · Data Eng",role:"Senior Azure Data Engineer",when:"Jul 2022 – Dec 2023",loc:"Prague",b:[
+    "Directed full-stack development with React, Node.js, Flask and SQL.",
+    "Built and maintained Progressive Web Apps (PWAs) and REST APIs.",
+    "Managed Azure DevOps CI/CD pipelines and automated deployments.",
+    "Developed Python ETL pipelines using Azure Functions, Databricks and Azure SQL.",
+    "Designed SQL stored procedures, views and data-processing workflows."]},
+  {org:"Anheuser-Busch InBev",short:"AB InBev · BI",role:"Senior BI Developer",when:"Aug 2019 – Jul 2022",loc:"Prague",b:[
+    "Translated business requirements into data-driven solutions.",
+    "Built ETL pipelines with Python, VBScript, SAP GUI, Oracle, SharePoint, Databricks and Azure SQL.",
+    "Built predictive models with Python, Pandas and NumPy.",
+    "Designed interactive Power BI dashboards and reports; automated integration and reporting across sources."]},
+  {org:"Infosys BPO s.r.o.",short:"Infosys",role:"Process Specialist",when:"May 2017 – Jun 2019",loc:"Prague",b:[
+    "Led development of business documents with robust validation, improving data integrity by 30%.",
+    "Streamlined client trade-message resolution in CSV and FpML, boosting processing efficiency by 30%.",
+    "Increased client satisfaction by 20% through collaboration with development teams."]},
+  {org:"ATOS",short:"ATOS",role:"Software Engineer",when:"Sep 2015 – Jan 2017",loc:"Chennai",b:[
+    "Automated reconciliation using Excel macros and MS Access, increasing efficiency by 35%.",
+    "Designed a web app in Python and JavaScript, improving trade-message processing efficiency by 30%.",
+    "Led a small team enhancing automation with Python, VBScript and JavaScript, achieving a 33% efficiency gain."]}
+];
+const ORIG_TITLE="Senior Data Engineer · Solution & Data Architect · Team Lead";
+const ORIG_SUMMARY="Data and software engineer with 10+ years across data engineering, full-stack development, DevOps, BI and automation, now moving into Solution / Data Architect and Data Team Lead roles. Designs and ships end-to-end Azure data platforms and the products on top of them, leads and mentors engineers, and works directly with product owners to turn requirements into architecture and delivery. Microsoft Azure certified; strong in Azure DevOps and Agile.";
+
+const TJ = [
+  [{o:0,t:"Engineered Python ETL pipelines with Kafka, SFTP, XFB file transfers and SQL for robust financial data processing.",k:"chg"},
+   {o:null,t:"Built data-quality rules and outgoing-file preparation for the Data Quality Engine, delivering validated XFB files to clients.",k:"bank"},
+   {o:4,t:"Created ETL and data-quality monitoring dashboards with Python, React.js and Power BI.",k:"mv"},
+   {o:2,t:"Owned ETL deployment and maintenance on Azure within the Security & DevOps team.",k:"chg"},
+   {o:1,t:"Automated data-analytics workflows, significantly reducing manual tasks.",k:"chg"},
+   {o:3,t:"Built SharePoint-based workflow automation in compliance with security protocols.",k:"same"}],
+  [{o:0,t:"Delivered end-to-end Azure data solutions, integrating sources into optimized ETL workflows.",k:"chg"},
+   {o:1,t:"Built reusable Python ETL scripts, increasing processing speed by 30% and cutting manual effort by 50%.",k:"chg"},
+   {o:2,t:"Implemented Azure Functions in the ETL layer, reducing processing costs by 25% and increasing throughput by 40%.",k:"chg"},
+   {o:3,t:"Engineered a web-based ETL monitoring tool for data-quality enforcement, producing performance reports 40% faster.",k:"chg"}],
+  [{o:0,t:"Built ingestion and transformation pipelines with Azure Synapse, Databricks and PySpark, integrating 10+ sources and improving Power BI refresh efficiency by 30%.",k:"chg"},
+   {o:null,t:"Orchestrated Synapse and Databricks workloads with Azure Data Factory pipelines.",k:"bank"},
+   {o:1,t:"Mentored and led two junior engineers building CI/CD pipelines in Azure DevOps for Synapse and Databricks.",k:"chg"},
+   {o:2,t:"Improved pipeline reliability for financial reporting, reducing manual effort by 60%.",k:"chg"}],
+  [{o:3,t:"Developed Python ETL pipelines with Azure Functions, Databricks and Azure SQL.",k:"mv"},
+   {o:4,t:"Designed SQL stored procedures, views and data models for downstream reporting.",k:"chg"},
+   {o:2,t:"Managed Azure DevOps CI/CD pipelines and automated deployments.",k:"same"},
+   {o:0,t:"Built REST APIs and internal tooling with React, Node.js and Flask.",k:"chg"},
+   {o:1,t:null,k:"drop"}],
+  [{o:1,t:"Built ETL pipelines with Python, Databricks, Oracle, SAP GUI and Azure SQL.",k:"chg"},
+   {o:3,t:"Designed Power BI dashboards and automated cross-source reporting.",k:"chg"},
+   {o:0,t:null,k:"drop"},{o:2,t:null,k:"drop"}],
+  [{o:1,t:"Resolved client trade messages in CSV and FpML, improving processing efficiency by 30%.",k:"chg"},
+   {o:0,t:null,k:"drop"},{o:2,t:null,k:"drop"}],
+  [{o:1,t:"Built a Python and JavaScript web app for trade-message processing, improving efficiency by 30%.",k:"chg"},
+   {o:0,t:null,k:"drop"},{o:2,t:null,k:"drop"}]
+];
+
+const SC={
+  strong:{chip:"Strong fit",src:{link:"LinkedIn link",text:"Pasted text",file:"Recruiter PDF"},
+    job:{title:"Senior Data Engineer (Azure)",company:"Northwind Payments",location:"Amsterdam · Hybrid",type:"Full-time"},
+    url:"linkedin.com/jobs/view/4102837761",
+    jd:"Hi Hari, I came across your profile and think you'd be a great fit for a Senior Data Engineer role with my client, a payments scale-up in Amsterdam (hybrid, 3 days in office).\n\nThe role:\n• Build batch and streaming pipelines with Azure Data Factory, Databricks and PySpark\n• Own data quality and monitoring across payment data flows\n• Work with Kafka event streams\n• Improve CI/CD in Azure DevOps\n• Mentor engineers in a team of 6\n\nThey're looking for 6+ years in data engineering, strong Python and SQL. Financial services is a plus; dbt, Terraform and data modelling are nice to have.\n\nLet me know if you're open to a chat!",
+    score:84,verdict:"apply",vt:"Strong fit: apply",mode:"Full rewrite",
+    dims:[["Skills coverage",86],["Seniority",92],["Domain · fintech",80],["Years",95]],
+    reqs:[["Azure Data Factory","must","strong","Skills · Data & cloud"],["Databricks / PySpark","must","strong","Dynamic People"],["Python ETL","must","strong","ING, Ebicus"],["Kafka","must","strong","ING"],["Data quality & monitoring","must","strong","ING, Ebicus"],["Azure DevOps CI/CD","must","strong","Dynamic People"],["SQL","must","strong","AB InBev"],["Mentoring","nice","strong","Led two junior engineers"],["Financial services","nice","strong","ING; FpML at Infosys"],["Data modelling","nice","related","SQL procedures & views"],["dbt","nice","missing",""],["Terraform","nice","missing",""]],
+    blockers:[],warnings:[],
+    qs:[["dbt","dbt is a nice-to-have. Have you used it anywhere?"],["Terraform","Terraform is a nice-to-have. Have you used it?"]],
+    plan:{title:"Senior Data Engineer · Azure, Databricks & Kafka",angle:"Lead with Azure + Databricks pipelines in financial services, then data quality, then mentoring. Senior IC framing, not architect.",skills:"Data & cloud first: Kafka, Databricks, ADF up front",length:"2 pages",
+      roles:[["ING","Expand","5 → 6"],["Ebicus","Rewrite","4 → 4"],["Dynamic People","Expand","3 → 4"],["AB InBev · Data Eng","Rewrite","5 → 4"],["AB InBev · BI","Condense","4 → 2"],["Infosys","Condense","3 → 1"],["ATOS","Condense","3 → 1"]]},
+    tailored:{summary:"Senior Data Engineer with 10+ years building Python and PySpark ETL pipelines on Azure (Azure Data Factory, Databricks, Synapse, Azure Functions) and Kafka, most recently in financial services at ING. Delivers data-quality monitoring and Azure DevOps CI/CD, mentors engineers, and works directly with product owners to turn requirements into reliable data platforms. Microsoft Azure certified (Solutions Architect Expert)."},
+    ats:[57,91],slug:"nw7Kq2xP9mVt"},
+  stretch:{chip:"Stretch",src:{link:"Greenhouse link",text:"Pasted text",file:"Recruiter PDF"},
+    job:{title:"Lead Data Platform Architect",company:"Lowlands Energy Group",location:"Rotterdam · Hybrid",type:"Full-time"},
+    url:"boards.greenhouse.io/lowlandsenergy/jobs/7741203",
+    jd:"Lead Data Platform Architect, Lowlands Energy Group (Rotterdam, hybrid)\n\nLead the architecture of our Azure + Databricks platform and a team of 5–7 data engineers. Define data governance and quality standards. Infrastructure as code with Terraform; workloads on Kubernetes. Partner with stakeholders across trading and operations.\n\n8+ years in data, 2+ years leading teams. Snowflake and energy experience are a plus. Dutch (B2) preferred.",
+    score:61,verdict:"stretch",vt:"Stretch: apply with care",mode:"Stretch rewrite + gap report",
+    dims:[["Skills coverage",58],["Seniority",62],["Domain · energy",35],["Years",90]],
+    reqs:[["Platform architecture","must","strong","Azure Solutions Architect Expert"],["Azure","must","strong","5 roles + 3 certs"],["Databricks","must","strong","Dynamic People, AB InBev"],["Stakeholder management","must","strong","Works with product owners"],["Leading 5–7 engineers","must","related","Led two junior engineers"],["Data governance","must","related","Data-quality enforcement"],["Terraform","must","missing",""],["Kubernetes","must","missing",""],["Event streaming","nice","strong","Kafka at ING"],["Snowflake","nice","missing",""],["Energy sector","nice","missing",""]],
+    blockers:[],warnings:["Dutch (B2) is <b>preferred</b> and isn't on your CV. Expect the question.","Two must-haves (Terraform, Kubernetes) have no evidence. They won't be added."],
+    qs:[["Terraform","Terraform is a must-have here. Have you used it, even on a side project?"],["Kubernetes","Kubernetes is a must-have. Have you deployed to it?"]],
+    plan:{title:"Data Platform Architect · Azure & Databricks",angle:"A hands-on Azure architect who already leads: architect cert, end-to-end platforms, quality standards as governance groundwork. Honest about team size.",skills:"Data & cloud first, then Delivery (leadership)",length:"2 pages",
+      roles:[["ING","Rewrite","5 → 5"],["Ebicus","Rewrite","4 → 4"],["Dynamic People","Expand","3 → 4"],["AB InBev · Data Eng","Rewrite","5 → 4"],["AB InBev · BI","Condense","4 → 2"],["Infosys","Condense","3 → 1"],["ATOS","Rewrite","3 → 2"]]},
+    tailored:{summary:"Azure data architect and senior engineer with 10+ years designing and delivering end-to-end data platforms on Azure Synapse, Databricks, Azure Data Factory and Kafka. Sets data-quality standards and monitoring across pipelines, leads and mentors engineers, and works directly with product owners and stakeholders to turn requirements into architecture. Microsoft Azure Solutions Architect Expert."},
+    ats:[48,72],slug:"lE4rT8bQ1zYw"},
+  notfit:{chip:"Not a fit",src:{link:"LinkedIn link",text:"Pasted text",file:"Recruiter PDF"},
+    job:{title:"Unity Game Developer",company:"Pixel Harbor Studios",location:"Utrecht · On-site",type:"Full-time"},
+    url:"linkedin.com/jobs/view/4099120055",
+    jd:"Unity Game Developer, Pixel Harbor Studios (Utrecht)\n\nBuild gameplay systems in Unity and C#, work on rendering, shaders and performance, and implement multiplayer networking.\n\n3+ years of professional Unity development, at least one shipped title, strong 3D math and physics. HLSL is a plus.",
+    score:14,verdict:"skip",vt:"Not a fit: don't apply",mode:"Feedback only",
+    dims:[["Skills coverage",12],["Seniority",20],["Domain · games",0],["Relevant years",0]],
+    reqs:[["Unity","must","missing",""],["C#","must","related","Listed in skills, no project evidence"],["Shipped game","must","missing",""],["3D math / physics","must","missing",""],["Gameplay systems","must","missing",""],["Multiplayer networking","nice","missing",""],["Shaders (HLSL)","nice","missing",""],["CI / version control","nice","related","Azure DevOps CI/CD"]],
+    blockers:["No professional game-development experience. All 5 must-haves are missing or only weakly related."],warnings:[],
+    qs:[],plan:null,tailored:null,ats:[9,null],slug:null}
+};
+
+const BANK=[
+  {org:"ING Netherlands",role:"Senior Data Engineer",items:[
+    ["Engineered Python-based ETL pipelines using XFBs, SFTP, Kafka and SQL.",["Python","Kafka","SQL"],1,0],
+    ["Created ETL & data-quality monitoring dashboards (Python, React.js, Power BI).",["Power BI","React"],1,0],
+    ["Oversaw ETL deployment and maintenance on Azure (Security & DevOps team).",["Azure","DevOps"],1,0],
+    ["Maintain the outgoing XFB file-preparation workflow of the Data Quality Engine (DQE).",["DQE","data quality"],0,1],
+    ["Built data-quality rules and outgoing-file preparation for the DQE, delivering validated files to clients.",["data quality","finance"],0,1]]},
+  {org:"Ebicus B.V.",role:"Senior Python Data Engineer",items:[
+    ["Reusable Python ETL scripts: +30% speed, −50% manual effort.",["Python","metric"],1,0],
+    ["Azure Functions in ETL: −25% cost, +40% throughput.",["Azure Functions","metric"],1,0]]},
+  {org:"Dynamic People B.V.",role:"Senior Azure Data Engineer",items:[
+    ["Synapse, Databricks, PySpark ingestion; 10+ sources; Power BI refresh +30%.",["Databricks","PySpark"],1,0],
+    ["Led two junior engineers on Azure DevOps CI/CD.",["leadership"],1,0],
+    ["Orchestrated Synapse and Databricks workloads with Azure Data Factory pipelines.",["ADF"],0,1]]},
+  {org:"Projects",role:"Your own work",items:[
+    ["Resuviq: AI resume-optimizer engine built end to end.",["AI","Python","product"],0,1],
+    ["h2ganesh.com: Next.js portfolio with AI assistant (VeXa), CV editor and PDF engine.",["Next.js","OpenAI","Supabase"],0,1]]}
+];
+
+// =====================================================================
+// STATE
+// =====================================================================
+const S={tab:"tailor",screen:"home",sc:"strong",src:"text",fetched:false,answered:{},rev:{},revMode:"changes",link:true,match:true,cvEdits:false,pubNew:false};
+const FLOW=["job","fit","plan","review","share"];
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const col=v=>v>=70?"var(--ok)":v>=45?"var(--warn)":"var(--bad)";
+const sc=()=>SC[S.sc];
+function toast(m){const t=$("#toast");t.textContent=m;t.classList.add("show");clearTimeout(t._t);t._t=setTimeout(()=>t.classList.remove("show"),2400)}
+function haptic(){if(navigator.vibrate)navigator.vibrate(8)}
+
+// =====================================================================
+// NOTES (desktop side panel)
+// =====================================================================
+const NOTES={
+  "tailor:home":`<p><b>Add-on, not a replacement.</b> This tab is new. Your existing CV tab works exactly as it does today.</p>
+    <p><b>Four ways in, all thumb-sized:</b> ① <b>Paste from clipboard</b>, one tap. It detects link vs text, and iOS asks once to allow paste. ② <b>Paste text</b>: a recruiter's WhatsApp, email or InMail. ③ <b>Link</b>: LinkedIn, Greenhouse, Lever, a company page. ④ <b>PDF / screenshot</b>: a JD a recruiter attached, read with gpt-4o vision.</p>
+    <p><b>iPhone Share Sheet:</b> an iOS Shortcut, "Tailor this job", shows up when you tap Share in the LinkedIn app, Safari or Mail. It opens this screen with the link or selected text already filled in. (iOS doesn't let websites appear in the share sheet directly, so the Shortcut is the bridge; set up once.)</p>`,
+  "tailor:job":`<p><b>Pasted text is first-class:</b> no link needed. The AI pulls out title, company and requirements. If it can't find a company (recruiters often hide it), it shows "Company: not stated" and you can type it or leave it.</p>
+    <p><b>Links:</b> job-board APIs → <code>JobPosting</code> data → LinkedIn guest page → page text. If LinkedIn blocks the server, you get one button: "Copy the description in LinkedIn and tap Paste", so you're never stuck.</p>
+    <p>You can edit the extracted text before analysing.</p>`,
+  "tailor:fit":`<p><b>Score first, rewrite second.</b> Mode thresholds: ≥70 full rewrite · 45–69 stretch · &lt;45 feedback only.</p>
+    <p>Long lists are folded (requirements, dimensions) so the verdict and the gap questions fit on one screen. Gap answers ("Yes, I've used dbt") open a small sheet and save straight into the bank.</p>
+    <p>Reuses <code>checkRequirements()</code> / <code>coverageOf()</code> from <code>tailor.ts</code> by import. The VeXa Hire flow itself isn't modified.</p>`,
+  "tailor:plan":`<p>A cheap plan call (gpt-4o-mini) before the expensive rewrite (gpt-4o). Tap the title line or a role to change it before generating.</p><p>"Never added" lists what the guard will block, so you see the honesty rules up front.</p>`,
+  "tailor:review":`<p><b>Phone review = one card per change</b>, not side by side. Each card shows before (struck through) and after, with big <b>Keep</b> / <b>Undo</b> buttons. "Keep all" sits in the thumb zone.</p>
+    <p><b>Full CV</b> shows the tailored paper. Tap any line to edit it in a sheet. Edits belong to this application only, never your /cv or bank.</p>`,
+  "tailor:share":`<p><b>Share</b> opens the real iOS share sheet (<code>navigator.share</code>): WhatsApp, Mail, LinkedIn messages, Copy. It comes with a ready message holding both links.</p>
+    <p><b>PDF</b> on iPhone opens the iOS viewer, where you can save to Files or attach to an email or job form.</p>
+    <p><b>Publish to /cv</b> is optional and asks for confirmation. Your current CV is saved to History first.</p>`,
+  "cv:home":`<p><b>Every section is editable</b>, same as today: name, title & contact, summary, experience (add / edit / delete jobs and bullets), skills (chips + groups), certifications, education. Then Save draft → Publish → History.</p>
+    <p><b>New, optional AI helpers</b> (✨ buttons): headline suggestions · summary shorter / more impact / fix grammar · rough notes → bullets for a new job · polish a job's bullets · find skills you used but didn't list. AI only <i>suggests</i>; nothing changes until you tap "Use this".</p>
+    <p>On desktop the existing click-to-edit paper stays. This card layout is what small screens get.</p>`,
+  "bank:home":`<p><b>AI writes the bank, you approve it.</b> On first open it drafts ~40 items from your CV, <code>data/resume.ts</code> and Resuviq. You only tap ✓ Correct / ✕ Not true.</p>
+    <p><b>✨ Write with AI:</b> type messy notes, get clean, tagged items. <b>✨ Improve:</b> a stronger version of one item; if a number would help, it <i>asks</i> you for it instead of inventing one.</p>
+    <p>Table <code>cv_bank</code> (server-only). The tailor only uses confirmed items.</p>`,
+  "apps:home":`<p>Every tailored CV is saved here: job, score, link, status, views. Tap one to reopen it at Review or Share.</p><p>Table <code>cv_applications</code>; private page <code>/cv/a/[slug]</code>.</p>`
+};
+function renderNotes(){
+  const k=S.tab+":"+(S.tab==="tailor"?S.screen:"home");
+  $("#notes").innerHTML=NOTES[k]||NOTES[S.tab+":home"]||"";
+  $("#demoChips").innerHTML=Object.entries(SC).map(([k,v])=>`<button class="chip ${S.sc===k?"on":""}" onclick="setSc('${k}')">${v.job.title.split(" (")[0]} · ${v.chip}</button>`).join("");
+}
+function setSc(k){S.sc=k;S.fetched=false;S.answered={};S.rev={};if(S.tab==="tailor"&&S.screen!=="home")S.screen="job";render()}
+
+// =====================================================================
+// SHELL
+// =====================================================================
+const TABS=[["cv","📄","My CV"],["tailor","✨","Tailor"],["bank","🗂","Bank"],["apps","📬","Applications"]];
+function render(){
+  const inFlow=S.tab==="tailor"&&S.screen!=="home";
+  document.getElementById("device").style.setProperty("--hue",{cv:192,tailor:258,bank:32,apps:155}[S.tab]);
+  // app bar
+  if(inFlow){
+    const i=FLOW.indexOf(S.screen);
+    const names=["Job","Fit","Plan","Review","Share"];
+    $("#appbar").innerHTML=`<div class="r1"><button class="back" onclick="back()">‹ ${i===0?"Tailor":names[i-1]}</button><h2>${names[i]}</h2><button class="icon-btn" style="min-width:70px;justify-content:end;display:flex;font-size:15px" onclick="S.screen='home';render()">Close</button></div>
+      <div class="prog">${FLOW.map((f,j)=>`<i class="${j<i?"done":j===i?"on":""}"></i>`).join("")}</div>`;
+    document.getElementById("device").style.setProperty("--pt","128px");
+  } else {
+    const t={cv:"My CV",tailor:"Tailor a CV",bank:"Experience bank",apps:"Applications"}[S.tab];
+    const hello={cv:"Good evening, Hari 👋",tailor:"✨ AI job matching",bank:"✨ Your career, in full",apps:"Your job hunt"}[S.tab];
+    $("#appbar").innerHTML=`<div class="r1"><div class="grow"><div class="hello">${hello}</div><h1>${t}</h1></div><button class="icon-btn bg notes-btn" onclick="sheetNotes()">i</button><div class="avatar">HS</div></div>`;
+    document.getElementById("device").style.setProperty("--pt","128px");
+  }
+  // tabbar / cta
+  $("#tabbar").style.display=inFlow?"none":"flex";
+  $("#tabbar").innerHTML=TABS.map(([k,ic,l])=>`<button class="${S.tab===k?"on":""}" onclick="S.tab='${k}';S.screen='home';render()"><span class="ic">${ic}</span>${l}${k==="bank"?'<span class="dot">4</span>':""}</button>`).join("");
+  const body = S.tab==="cv"?cvHome():S.tab==="bank"?bankHome():S.tab==="apps"?appsHome():
+    ({home:tHome,job:tJob,fit:tFit,plan:tPlan,review:tReview,share:tShare})[S.screen]();
+  $("#scroll").innerHTML=body;
+  const cta=ctaFor();
+  $("#cta").innerHTML=cta; $("#cta").style.display=cta?"flex":"none";
+  document.getElementById("device").style.setProperty("--pb",cta?(inFlow?"120px":"180px"):"110px");
+  if(cta&&!inFlow){$("#cta").style.bottom="82px";$("#cta").style.paddingBottom="12px"} else {$("#cta").style.bottom="0";$("#cta").style.paddingBottom="30px"}
+  renderNotes();
+}
+function go(s){haptic();S.screen=s;render();$("#scroll").scrollTop=0}
+function back(){const i=FLOW.indexOf(S.screen);go(i<=0?"home":FLOW[i-1])}
+
+function ctaFor(){
+  if(S.tab==="cv")return `<button class="btn grow" onclick="toast('Draft saved')">Save draft</button><button class="btn primary grow" onclick="publishCv()">Publish</button>`;
+  if(S.tab!=="tailor")return "";
+  const d=sc();
+  switch(S.screen){
+    case "job": return S.fetched?`<button class="btn primary full" onclick="go('fit')">Check my fit</button>`:`<button class="btn primary full" onclick="analyse()">Analyse this job</button>`;
+    case "fit": return d.verdict==="skip"
+      ?`<button class="btn grow" onclick="toast('Saved under Applications as feedback')">Save feedback</button><button class="btn warn grow" onclick="sheetAnyway()">Generate anyway</button>`
+      :`<button class="btn primary full" onclick="go('plan')">Plan the rewrite</button>`;
+    case "plan": return `<button class="btn primary full" id="genBtn" onclick="generate()">Generate tailored CV</button>`;
+    case "review": { const n=changes().length, done=Object.keys(S.rev).length;
+      return done<n?`<button class="btn grow" onclick="keepAll()">Keep all ${n-done}</button><button class="btn primary grow" onclick="go('share')">Done</button>`
+                  :`<button class="btn primary full" onclick="go('share')">Save & share</button>`; }
+    case "share": return `<button class="btn primary full" onclick="sheetShare()">⬆︎ Share with recruiter</button>`;
+  }
+  return "";
+}
+
+// =====================================================================
+// TAILOR · HOME
+// =====================================================================
+function tHome(){
+  return `
+  <div class="hero">
+    <div class="ai-pill" style="background:rgba(255,255,255,.2);margin-bottom:10px">✨ Powered by OpenAI</div>
+    <h3>Got a new job?</h3>
+    <div class="small" style="color:#e4e9f7">Drop in anything a recruiter sent you. AI reads it, scores your fit, then rewrites your whole CV for it.</div>
+    <div class="tiles">
+      <button class="tile big" onclick="startFrom('clip')"><span class="e">📋</span><div style="text-align:left"><b>Paste from clipboard</b><br><small>Link or text: detected automatically</small></div></button>
+      <button class="tile" onclick="startFrom('text')"><span class="e">💬</span><div><b>Paste text</b><br><small>WhatsApp, email, InMail</small></div></button>
+      <button class="tile" onclick="startFrom('link')"><span class="e">🔗</span><div><b>Job link</b><br><small>LinkedIn, careers page</small></div></button>
+      <button class="tile" onclick="startFrom('file')"><span class="e">📎</span><div><b>PDF or screenshot</b><br><small>JD file from a recruiter</small></div></button>
+      <button class="tile" onclick="sheetShortcut()"><span class="e">⬆︎</span><div><b>From Share Sheet</b><br><small>Set up once</small></div></button>
+    </div>
+  </div>
+  <div class="sec">Try a demo job</div>
+  <div class="chips">${Object.entries(SC).map(([k,v])=>`<button class="chip ${S.sc===k?"on":""}" onclick="setSc('${k}')">${v.chip} · ${v.job.title.split(" (")[0]}</button>`).join("")}</div>
+  <div class="sec">Recent</div>
+  ${appCards(2)}
+  <button class="btn full" style="margin-top:2px" onclick="S.tab='apps';render()">All applications</button>`;
+}
+function startFrom(src){
+  if(src==="clip"){toast("Clipboard: recruiter message detected");src="text"}
+  S.src=src;S.fetched=false;S.answered={};S.rev={};go("job");
+}
+function tJob(){
+  const d=sc();
+  const srcLbl={text:"Pasted text",link:"Job link",file:"Recruiter PDF"}[S.src];
+  let input="";
+  if(S.src==="text") input=`<div class="field"><label>Job description · ${d.jd.split(/\s+/).length} words</label><textarea class="in">${esc(d.jd)}</textarea></div>`;
+  if(S.src==="link") input=`<div class="field"><label>Job link</label><input class="in" value="${esc(d.url)}" /></div>
+     <div class="alert a-warn xs"><span>ℹ︎</span><div>LinkedIn sometimes blocks our server. If it does, you'll get one tap: <b>copy the description in LinkedIn → Paste here</b>.</div></div>`;
+  if(S.src==="file") input=`<div class="card row" style="padding:12px 14px"><div class="ic-tile" style="background:rgba(255,107,125,.15)">📄</div><div class="grow"><div style="font-weight:600">JD_${d.job.company.split(" ")[0]}.pdf</div><div class="xs muted">From Files · 214 KB · read with AI vision</div></div><button class="btn sm" onclick="toast('Opens the iOS file picker or Photos')">Change</button></div>`;
+  return `
+  <div class="seg">${["text","link","file"].map(s=>`<button class="${S.src===s?"on":""}" onclick="S.src='${s}';S.fetched=false;render()">${{text:"Text",link:"Link",file:"File"}[s]}</button>`).join("")}</div>
+  ${input}
+  ${S.fetched?jobCard():`<div class="ai-card"><div class="hd"><span class="ai-pill">✨ AI</span> Job reader</div><div class="log" id="log"><span style="color:#cfc6f2">Tap “Analyse this job”. AI pulls out the role, company and every requirement.</span></div></div>`}`;
+}
+function analyse(){
+  const d=sc();
+  const L=[`✨ AI is reading the ${ {text:"pasted text",link:"job page",file:"PDF"}[S.src] }…`,`✓ role: ${d.job.title}`,`✓ company: ${d.job.company}`,`✓ ${d.reqs.length} requirements · ${d.reqs.filter(r=>r[1]==="must").length} must-have`,`✓ seniority, language & location checked`];
+  $("#log").innerHTML=L.map((l,i)=>`<div class="${l.startsWith("✓")?"ok":""}" style="animation-delay:${i*.35}s">${esc(l)}</div>`).join("");
+  const b=$("#cta .btn");b.disabled=true;b.textContent="Reading…";
+  setTimeout(()=>{S.fetched=true;render();$("#scroll").scrollTop=9999},1700);
+}
+function jobCard(){
+  const d=sc();
+  return `<div class="card">
+    <div class="row" style="align-items:flex-start"><div class="grow"><div style="font-size:18px;font-weight:700;line-height:1.25">${esc(d.job.title)}</div>
+    <div class="small muted" style="margin-top:4px">${esc(d.job.company)} · ${esc(d.job.location)}</div></div>
+    <button class="btn sm" onclick="toast('Edit title, company or requirements')">Edit</button></div>
+    <div class="sec" style="margin:14px 0 8px">Requirements found</div>
+    <div style="display:flex;flex-wrap:wrap;gap:6px">${d.reqs.map(r=>`<span class="badge ${r[1]==="must"?"b-acc":"b-mut"}">${esc(r[0])}</span>`).join("")}</div>
+  </div>`;
+}
+
+// =====================================================================
+// TAILOR · FIT
+// =====================================================================
+function tFit(){
+  const d=sc(), C=2*Math.PI*48, off=C*(1-d.score/100);
+  const vcol={apply:"var(--ok)",stretch:"var(--warn)",skip:"var(--bad)"}[d.verdict];
+  return `
+  <div class="card">
+    <div class="score">
+      <div class="ring"><svg width="112" height="112"><circle cx="56" cy="56" r="48" stroke="rgba(255,255,255,.08)" stroke-width="10" fill="none"/><circle cx="56" cy="56" r="48" stroke="${col(d.score)}" stroke-width="10" fill="none" stroke-linecap="round" stroke-dasharray="${C}" stroke-dashoffset="${off}"/></svg>
+        <div class="v"><div><b>${d.score}</b><span>FIT</span></div></div></div>
+      <div class="grow"><div class="verdict" style="color:${vcol}">${d.vt}</div>
+        <div class="small muted" style="margin-top:6px">${esc(d.job.title)} · ${esc(d.job.company)}</div>
+        <div style="margin-top:8px"><span class="badge b-mut">Mode: ${d.mode}</span></div></div>
+    </div>
+  </div>
+  <div class="ai-card"><div class="hd"><span class="ai-pill">✨ AI verdict</span></div><div class="small" style="color:#e2dcfa">${
+    {apply:"You match 10 of 12 requirements, including every must-have. Your strongest proof is Kafka + Python ETL in financial services at ING, and Databricks/ADF at Dynamic People. Only gaps: dbt and Terraform, both nice-to-have. Worth applying.",
+     stretch:"You cover the Azure/Databricks architecture side well and hold the architect certification. The real gaps are Terraform and Kubernetes (must-haves) and leading 5–7 people (you've led 2). Apply if you're ready to be asked about those.",
+     skip:"This is a game-engine role. Your experience is data engineering, so 5 of 5 must-haves are missing. I won't rewrite a CV for it, because it would only hold up if I made things up."}[d.verdict]}</div></div>
+  ${d.blockers.map(b=>`<div class="alert a-bad">⛔<div>${b}</div></div>`).join("")}
+  ${d.warnings.map(w=>`<div class="alert a-warn">⚠︎<div>${w}</div></div>`).join("")}
+  ${!d.blockers.length&&!d.warnings.length?`<div class="alert a-ok">✓<div>No blockers: language, location and years all OK.</div></div>`:""}
+  ${d.verdict==="skip"?feedbackCard():""}
+  ${d.qs.length?`<div class="sec">Quick questions · grows your bank</div><div class="list">${d.qs.map(([k,q])=>{const a=S.answered[k];return `<div class="q"><div class="small">${q}</div>${a?`<div class="xs" style="margin-top:8px;color:${a==="yes"?"var(--ok)":"var(--muted)"}">${a==="yes"?"✓ Added to your bank":"Kept as a gap: won't appear on the CV"}</div>`:`<div class="btns"><button class="btn sm grow" onclick="answerQ('${k}')">Yes, I have</button><button class="btn sm grow" onclick="S.answered['${k}']='no';render()">No</button></div>`}</div>`}).join("")}</div>`:""}
+  <div class="list"><details><summary class="sum">Why ${d.score}?</summary><div style="padding:0 16px 12px">
+    ${d.dims.map(([t,v])=>`<div class="dim"><div class="t"><span>${t}</span><b>${v}%</b></div><div class="bar"><i style="width:${v}%;background:${col(v)}"></i></div></div>`).join("")}
+    <div class="dim"><div class="t"><span>ATS keyword match today</span><b>${d.ats[0]}%</b></div><div class="bar"><i style="width:${d.ats[0]}%;background:${col(d.ats[0])}"></i></div></div>
+  </div></details></div>
+  <div class="list"><details ${d.verdict==="skip"?"open":""}><summary class="sum">Requirements <span class="badge b-mut" style="margin-left:auto;margin-right:10px">${d.reqs.filter(r=>r[2]!=="missing").length}/${d.reqs.length} matched</span></summary>
+    ${d.reqs.map(r=>`<div class="req"><div class="grow"><div class="small" style="font-weight:600">${esc(r[0])} <span class="imp">${r[1]}</span></div>${r[3]?`<div class="ev">${esc(r[3])}</div>`:""}</div>${r[2]==="strong"?'<span class="badge b-ok">✓</span>':r[2]==="related"?'<span class="badge b-rel">≈ related</span>':'<span class="badge b-bad">missing</span>'}</div>`).join("")}
+  </details></div>`;
+}
+function feedbackCard(){
+  return `<div class="card">
+    <div style="font-weight:700;font-size:17px;margin-bottom:8px">No CV generated, and here's why</div>
+    <div class="small" style="color:#c3cde2">The role centres on professional Unity development, a shipped game and 3D math. Your 10+ years are in data engineering and full-stack. The only overlap is C# (listed, no project) and CI/CD.</div>
+    <div class="small" style="color:#c3cde2;margin-top:10px"><b style="color:var(--ink)">Closer roles for you:</b> Data Engineer at a games company (player analytics, telemetry), or Backend Engineer for game services.</div>
+  </div>`;
+}
+function answerQ(k){
+  openSheet(`<h3>Where did you use ${k}?</h3><div class="small muted" style="margin-bottom:14px">One line is enough. It's saved to your bank and re-scores this job.</div>
+   <div class="field"><label>Role or project</label><select class="in"><option>ING Netherlands</option><option>Ebicus B.V.</option><option>Dynamic People B.V.</option><option>Side project</option></select></div>
+   <div class="field"><label>In your own words, rough is fine</label><textarea class="in" style="min-height:90px" placeholder="e.g. used ${k} a bit for the reporting models"></textarea></div>
+   <button class="btn ai full" onclick="aiThinking('Writing your ${k} bank item',()=>{openSheet(\`<h3><span class='ai-text'>✨ Bank item</span></h3><div class='opt on' style='margin-top:12px'>Built ${k} models for the reporting layer of the data platform.</div><div class='xs muted' style='margin:-2px 4px 12px'>Written only from what you typed.</div><button class='btn primary full' onclick=&quot;S.answered['${k}']='yes';closeSheet();render();toast('Saved to bank · fit re-scored')&quot;>Save to bank</button>\`)})">✨ Write it for me</button>`);
+}
+function sheetAnyway(){
+  openSheet(`<h3>Generate anyway?</h3><div class="small" style="color:#c3cde2;margin-bottom:16px">You'll get an honest, low-match CV: it only re-orders and re-emphasises what's true (C#, CI/CD, web apps). It never adds Unity, shaders or game titles, and it's labelled "Low match · 14%".</div>
+  <button class="btn warn full" onclick="closeSheet();toast('Generated · labelled Low match')">Generate low-match CV</button><button class="btn full" style="margin-top:10px" onclick="closeSheet()">Cancel</button>`);
+}
+
+// =====================================================================
+// TAILOR · PLAN
+// =====================================================================
+function tPlan(){
+  const p=sc().plan;
+  return `
+  <div class="ai-card" style="padding:12px 16px"><div class="hd" style="margin:0"><span class="ai-pill">✨ AI plan</span><span class="small" style="color:#d7d0f5;font-weight:500">How I'll rewrite your CV for this job. Change anything first.</span></div></div>
+  <div class="card kv">
+    <div class="k">Title line · tap to edit</div><div class="v"><span class="editable" onclick="toast('Opens an edit sheet')">${p.title}</span><div class="xs muted" style="margin-top:4px;text-decoration:line-through">${ORIG_TITLE}</div></div>
+    <div class="k">Angle</div><div class="v">${p.angle}</div>
+    <div class="k">Skills</div><div class="v">${p.skills}</div>
+    <div class="k">Length</div><div class="v">${p.length}</div>
+  </div>
+  <div class="sec">Role by role</div>
+  <div class="list">${p.roles.map(r=>`<button class="li" onclick="toast('Switch: Expand · Rewrite · Condense · Hide')"><div class="grow"><div class="t" style="font-size:15px">${r[0]}</div><div class="s mono">${r[2]} bullets</div></div><span class="act ${r[1]}">${r[1]}</span><span class="chev">›</span></button>`).join("")}</div>
+  <div class="sec">Never added (no evidence)</div>
+  <div class="card" style="display:flex;gap:6px;flex-wrap:wrap">${sc().reqs.filter(r=>r[2]==="missing").map(r=>`<span class="badge b-bad">${esc(r[0])}</span>`).join("")}</div>`;
+}
+function generate(){
+  const st=[["Picking your best evidence","9 of 41 bank items chosen for this job"],["Rewriting title & summary","in the job's own words"],["Rewriting 24 bullets","outcome first, every metric kept exactly"],["Honesty check","code, not AI: blocks any tool, number or claim not in your bank"]];
+  const draw=n=>openSheet(`<div class="ai-card" style="margin-top:6px"><div class="hd"><span class="ai-pill">✨ AI</span> Writing your tailored CV</div>
+    ${st.map((s,i)=>`<div class="stage-row ${i<n?"done":i===n?"run":"wait"}"><div class="dotx">${i<n?"✓":i===n?"✨":i+1}</div><div><div style="font-weight:600;font-size:14.5px">${s[0]}</div><div class="xs" style="color:#bdb3e6">${s[1]}</div></div></div>`).join("")}</div>
+    <div class="xs muted" style="text-align:center">About 20 seconds in the real build</div>`);
+  let n=0;draw(0);
+  const t=setInterval(()=>{n++;if(n<=st.length)draw(n);if(n>st.length){clearInterval(t);closeSheet();S.rev={};S.revMode="changes";go("review");toast("✨ "+changes().length+" changes ready to review")}},650);
+}
+
+// =====================================================================
+// TAILOR · REVIEW
+// =====================================================================
+function changes(){
+  const d=sc(),out=[];
+  out.push({id:"title",where:"Title line",kind:"Rewritten",before:ORIG_TITLE,after:d.plan.title});
+  out.push({id:"sum",where:"Summary",kind:"Rewritten",before:ORIG_SUMMARY,after:d.tailored.summary});
+  TJ.forEach((rows,ji)=>rows.forEach((r,ri)=>{
+    if(r.k==="same")return;
+    const j=BASE_JOBS[ji];
+    out.push({id:ji+"-"+ri,where:j.short,kind:{chg:"Rewritten",bank:"From your bank",mv:"Moved up",drop:"Dropped"}[r.k],
+      before:r.o==null?null:j.b[r.o],after:r.t});
+  }));
+  return out;
+}
+function tReview(){
+  const d=sc(),list=changes(),done=Object.keys(S.rev).length;
+  const kc={"Rewritten":"ai-pill","From your bank":"badge b-ok","Moved up":"badge b-rel","Dropped":"badge b-warn"};
+  const lbl={"Rewritten":"✨ AI rewrite","From your bank":"✨ From your bank","Moved up":"Moved up","Dropped":"Dropped"};
+  let body="";
+  if(S.revMode==="changes"){
+    body=`<div class="progline"><span>${done} of ${list.length} reviewed</span><span>ATS ${d.ats[0]}% → <b style="color:var(--ok)">${d.ats[1]}%</b></span></div>
+    <div class="bar" style="margin:0 4px 14px"><i style="width:${done/list.length*100}%;background:var(--accent)"></i></div>`+
+    list.map(c=>{const st=S.rev[c.id];return `<div class="chg ${st||""}" id="c-${c.id}">
+      <div class="where"><span>${c.where}</span><span class="${kc[c.kind]}">${lbl[c.kind]}</span></div>
+      ${c.before&&c.after?`<div class="before">${esc(c.before)}</div>`:""}
+      ${c.after?`<div class="after">${esc(c.after)}</div><div class="why">💡<span>${why(c)}</span></div>`:`<div class="after" style="color:#8f9bb5;text-decoration:line-through">${esc(c.before)}</div><div class="why">💡<span>Older and less relevant to this job. Dropped to keep it to 2 pages.</span></div>`}
+      <div class="acts">${c.after?`<button class="btn sm grow" onclick="setRev('${c.id}','reverted')">${c.before?"↺ Undo":"✕ Remove"}</button><button class="btn sm ai-soft" onclick="retry('${c.id}')">✨</button><button class="btn sm" onclick="editLine('${c.id}')">✎</button><button class="btn sm primary grow" onclick="setRev('${c.id}','kept')">✓ Keep</button>`
+        :`<button class="btn sm grow" onclick="setRev('${c.id}','reverted')">Keep the line</button><button class="btn sm primary grow" onclick="setRev('${c.id}','kept')">✓ OK, drop</button>`}</div>
+      <div class="res"><span style="color:${st==="kept"?"var(--ok)":"var(--bad)"}">${st==="kept"?"✓ Kept":"↺ Back to original"}</span><button class="btn sm" onclick="delete S.rev['${c.id}'];render()">Change</button></div>
+    </div>`}).join("");
+  } else {
+    body=paper(S.revMode==="full");
+  }
+  return `<div class="seg">${[["changes","Changes"],["full","Tailored CV"],["orig","Original"]].map(([k,l])=>`<button class="${S.revMode===k?"on":""}" onclick="S.revMode='${k}';render()">${l}</button>`).join("")}</div>${body}`;
+}
+function setRev(id,v){haptic();S.rev[id]=v;const y=$("#scroll").scrollTop;render();$("#scroll").scrollTop=y}
+function why(c){
+  const W={title:`Matches the job title "${sc().job.title}" so the ATS and recruiter see the fit instantly.`,
+    sum:"Leads with the job's must-haves, all of which you have. Kept your 10+ years and certification.",
+    "0-0":"The job is in payments: added “financial” (true, you're at ING) and the job's term “ETL pipelines”.",
+    "0-1":"From your bank: the job stresses data quality, and this is your strongest proof of it.",
+    "0-2":"Monitoring is a must-have, so this moved up from 5th to 3rd.",
+    "2-1":"The job asks for Azure Data Factory. This bank item proves it at Dynamic People.",
+    "2-2":"The job says “mentor engineers”, so I used that verb. The facts are unchanged."};
+  return W[c.id]||({"Rewritten":"Uses the job's wording. Your numbers are copied exactly.","Moved up":"More relevant to this job, so it moved higher.","From your bank":"Not on your public CV, but it matches a requirement."}[c.kind]);
+}
+function retry(id){
+  const c=changes().find(x=>x.id===id);
+  openSheet(`<h3><span class="ai-text">✨ Try another version</span></h3><div class="small muted" style="margin:4px 0 12px">${c.where}</div>
+  <div class="chips" style="margin-bottom:10px">${["Shorter","More impact","More technical","Closer to job wording"].map((o,i)=>`<button class="chip ${i===0?"on":""}" onclick="this.parentElement.querySelectorAll('.chip').forEach(x=>x.classList.remove('on'));this.classList.add('on')">${o}</button>`).join("")}</div>
+  <button class="btn ai full" onclick="retryResult('${id}')">✨ Rewrite</button>`);
+}
+function retryResult(id){
+  const c=changes().find(x=>x.id===id);
+  const short=c.after.split(/,| with | for /)[0].replace(/\.$/,"")+".";
+  aiThinking("Rewriting "+c.where,()=>{
+    openSheet(`<h3><span class="ai-text">✨ Pick one</span></h3><div class="xs muted" style="margin:4px 0 12px">Same facts, different wording.</div>
+    ${[c.after,short].map((t,i)=>`<div class="opt ${i===1?"on":""}" onclick="this.parentElement.querySelectorAll('.opt').forEach(x=>x.classList.remove('on'));this.classList.add('on')"><div class="xs muted">${i===0?"Current":"New · shorter"}</div>${esc(t)}</div>`).join("")}
+    <div class="row"><button class="btn grow" onclick="closeSheet()">Cancel</button><button class="btn ai grow" onclick="S.rev['${id}']='kept';closeSheet();render();toast('Line updated')">Use selected</button></div>`);
+  });
+}
+function keepAll(){changes().forEach(c=>{if(!S.rev[c.id])S.rev[c.id]="kept"});toast("All remaining changes kept");render()}
+function editLine(id){
+  const c=changes().find(x=>x.id===id);
+  openSheet(`<h3>Edit · ${c.where}</h3><div class="field" style="margin-top:10px"><textarea class="in" style="min-height:140px">${esc(c.after)}</textarea></div>
+  <div class="xs muted" style="margin-bottom:12px">Saved for this application only. The honesty guard still checks it.</div>
+  <button class="btn primary full" onclick="S.rev['${id}']='kept';closeSheet();render();toast('Line updated')">Save</button>`);
+}
+function paper(tail){
+  const d=sc();
+  let h=`<div class="paper"><div class="pn">HARIHARA SUBRAMANIAN GANESH</div><div class="pt ${tail?"h-chg":""}">${tail?d.plan.title:ORIG_TITLE}</div>
+   <div class="pc">hganesh0786@gmail.com · Alphen aan den Rijn, NL · linkedin.com/in/harihara-subramanian-ganesh</div>
+   <div class="ps">Summary</div><div class="${tail?"h-chg tapline":""}" ${tail?`onclick="editLine('sum')"`:""}>${tail?d.tailored.summary:ORIG_SUMMARY}</div><div class="ps">Experience</div>`;
+  BASE_JOBS.forEach((j,ji)=>{
+    h+=`<div class="pj">${j.role}<span>${j.when}</span></div><div class="po">${j.org} · ${j.loc}</div><ul>`;
+    if(!tail) j.b.forEach(b=>h+=`<li>${esc(b)}</li>`);
+    else TJ[ji].forEach((r,ri)=>{ if(r.k==="drop")return; const id=ji+"-"+ri, rv=S.rev[id]==="reverted";
+      if(rv&&r.o==null)return; const t=rv?j.b[r.o]:r.t;
+      h+=`<li class="${rv?"":{chg:"h-chg",bank:"h-bank",mv:"h-mv",same:""}[r.k]} ${r.k!=="same"?"tapline":""}" ${r.k!=="same"?`onclick="editLine('${id}')"`:""}>${esc(t)}</li>`});
+    h+=`</ul>`;
+  });
+  h+=`<div class="ps">Skills</div><div>${tail?"<b>Data & cloud:</b> Azure Data Factory, Databricks, Kafka, Azure Synapse, Azure Functions…":"<b>Languages:</b> Python, PySpark, SQL, JavaScript, C#…"}</div><div class="ps">Certifications</div><div>Azure Solutions Architect Expert · Azure Administrator Associate · …</div></div>
+  ${tail?'<div class="xs muted" style="text-align:center;margin-top:10px">Tap any highlighted line to edit it</div>':""}`;
+  return h;
+}
+
+// =====================================================================
+// TAILOR · SHARE
+// =====================================================================
+function tShare(){
+  const d=sc();
+  return `
+  <div class="alert a-ok">✓<div>Saved: <b>${esc(d.job.title)}</b>, ${esc(d.job.company)}. Your public /cv hasn't changed.</div></div>
+  <div class="card">
+    <div class="xs muted">Tailored CV (private link)</div>
+    <div class="linkcard">h2ganesh.com/cv/a/<b>${d.slug}</b></div>
+    <div class="xs muted">Portfolio, showing this CV</div>
+    <div class="linkcard">h2ganesh.com/?for=<b>${d.slug}</b></div>
+    <div class="row"><button class="btn sm grow" onclick="toast('Both links copied')">⧉ Copy both</button><button class="btn sm grow" onclick="sheetRecruiter()">👁 See as recruiter</button></div>
+  </div>
+  <div class="sec">Files</div>
+  <div class="list">
+    <button class="li" onclick="toast('Opens the PDF in the iOS viewer: save to Files, Mail, or attach to a form')"><div class="ic-tile" style="background:rgba(255,107,125,.15)">📄</div><div class="grow"><div class="t">PDF</div><div class="s">Same design as /cv</div></div><span class="chev">›</span></button>
+    <button class="li" onclick="toast('Word file for ATS forms that prefer DOCX')"><div class="ic-tile" style="background:rgba(142,168,255,.15)">📝</div><div class="grow"><div class="t">Word (DOCX)</div><div class="s">Some ATS read it better</div></div><span class="chev">›</span></button>
+  </div>
+  <div class="sec">Link settings</div>
+  <div class="list">
+    <div class="li"><div class="grow"><div class="t">Link active</div><div class="s">Off = "not found" for both links</div></div><button class="toggle ${S.link?"on":""}" onclick="S.link=!S.link;render()"></button></div>
+    <div class="li"><div class="grow"><div class="t">Portfolio shows this CV</div><div class="s">Only for visitors with the link</div></div><button class="toggle ${S.match?"on":""}" onclick="S.match=!S.match;render()"></button></div>
+    <button class="li" onclick="toast('30 · 60 · 90 days · Never')"><div class="grow"><div class="t">Expires</div></div><span class="muted">60 days ›</span></button>
+    <button class="li" onclick="toast('Link sent · Applied · Interview · Offer · Rejected')"><div class="grow"><div class="t">Status</div></div><span class="muted">Link sent ›</span></button>
+  </div>
+  <div class="list"><button class="li" onclick="sheetPublish()"><div class="ic-tile" style="background:rgba(255,181,71,.15)">⤴︎</div><div class="grow"><div class="t" style="color:var(--warn)">Make this my public CV</div><div class="s">Replaces /cv · current version saved to History</div></div><span class="chev">›</span></button></div>`;
+}
+function sheetShare(){
+  const d=sc();
+  openSheet(`<div style="display:flex;gap:12px;align-items:center;margin-bottom:12px"><div class="ic-tile" style="background:#fff;color:#000;width:46px;height:46px">📄</div><div><div style="font-weight:600">${esc(d.job.title)}: CV + portfolio</div><div class="xs muted">h2ganesh.com</div></div></div>
+  <div class="msgprev">Hi! Thanks for reaching out about the ${esc(d.job.title)} role. Here's my CV tailored for it:
+h2ganesh.com/cv/a/${d.slug}
+
+And my portfolio, if you'd like to see my work:
+h2ganesh.com/?for=${d.slug}
+
+Happy to talk this week.
+Hari</div>
+  <div class="xs muted" style="margin:8px 2px 12px">Edit the message after picking an app.</div>
+  <div class="share-row">${[["💬","#2fd158","Messages"],["🟢","#25d366","WhatsApp"],["✉️","#3a8bff","Mail"],["in","#0a66c2","LinkedIn"],["⧉","#3a4258","Copy"]].map(a=>`<div onclick="closeSheet();toast('Sent via ${a[2]} (preview)')"><i style="background:${a[1]};color:#fff;font-weight:700">${a[0]}</i>${a[2]}</div>`).join("")}</div>
+  <div class="xs muted" style="text-align:center">This is the iPhone's own share sheet in the real build</div>`);
+}
+function sheetPublish(){
+  openSheet(`<h3>Make this your public CV?</h3><div class="small" style="color:#c3cde2;margin:6px 0 16px">Everyone who opens h2ganesh.com/cv will see the <b>${esc(sc().job.company)}</b> version. Your current CV is saved in History, so you can switch back in one tap.</div>
+  <button class="btn warn full" onclick="closeSheet();toast('Published to /cv (preview)')">Publish to /cv</button><button class="btn full" style="margin-top:10px" onclick="closeSheet()">Cancel</button>`);
+}
+function sheetRecruiter(){
+  openSheet(`<div class="xs muted" style="text-align:center;margin-bottom:10px">🔒 h2ganesh.com/cv/a/${sc().slug}</div>${paper(true).replace(/class="(h-chg|h-bank|h-mv)[^"]*"/g,"").replace(/onclick="editLine\('[^']*'\)"/g,"").replace(/<div class="xs muted"[^>]*>Tap any.*?<\/div>/,"")}
+  <div class="row" style="margin-top:12px"><button class="btn sm grow">⬇ PDF</button><button class="btn sm grow">Portfolio ↗</button></div>`);
+}
+
+// =====================================================================
+// MY CV (existing editor, mobile layout)
+// =====================================================================
+const CV={
+  name:"Harihara Subramanian Ganesh", title:ORIG_TITLE,
+  contact:["hganesh0786@gmail.com","+31 6 39262121","Alphen aan den Rijn, Netherlands","linkedin.com/in/harihara-subramanian-ganesh-57ba71166","github.com/HVtechno"],
+  summary:ORIG_SUMMARY,
+  skills:[["Languages",["Python","PySpark","SQL","JavaScript","C#","VBScript"]],["Data & cloud",["Azure Synapse","Databricks","Azure Data Factory","Azure Functions","Azure Data Lake","Microsoft Fabric","Kafka","AWS","Google Cloud"]],["Full-stack & AI",["React","Next.js","FastAPI","Flask","Node.js","OpenAI","RAG","Agentic workflows"]],["Data stores & BI",["Azure SQL","PostgreSQL","MongoDB","Oracle","Power BI","Streamlit"]],["Delivery",["Azure DevOps CI/CD","Docker","Agile / Scrum","Team Leadership","Mentoring"]]],
+  certs:[["Azure Solutions Architect Expert","Microsoft · Aug 2025"],["Azure Administrator Associate","Microsoft · Aug 2025"],["Azure Security Engineer Associate","Microsoft · Aug 2024"],["Azure Data Engineer Associate","Microsoft · Jul 2023"],["Azure Developer Associate","Microsoft · Feb 2023"],["Azure Data Fundamentals","Microsoft · Jun 2022"]],
+  edu:[["Master of Science","VSB Technical University · 2017 – 2020"],["Bachelor of Technology","Crescent Engineering College · 2011 – 2015"]]
+};
+const dirty=()=>{S.cvEdits=true};
+function cvHome(){
+  const secs=[
+    ["👤","Name, title & contact",CV.title,"sheetHeader()"],
+    ["📝","Summary",CV.summary.slice(0,62)+"…","sheetSummary()"],
+    ["🧰","Skills",`${CV.skills.length} groups · ${CV.skills.reduce((n,g)=>n+g[1].length,0)} skills`,"sheetSkills()"],
+    ["🏅","Certifications",`${CV.certs.length} certifications`,"sheetCerts()"],
+    ["🎓","Education",`${CV.edu.length} entries`,"sheetEdu()"]];
+  return `
+  <div class="card row"><div class="grow"><div style="font-weight:600">h2ganesh.com/cv</div><div class="xs muted">Last published 12 Dec</div></div><span class="badge ${S.cvEdits?"b-warn":"b-ok"}">${S.cvEdits?"● Unpublished changes":"✓ Up to date"}</span></div>
+  ${S.pubNew?`<div class="ai-card"><div class="hd"><span class="ai-pill">✨ AI</span> New lines spotted</div><div class="small" style="color:#d7d0f5">You published 3 new lines. Add them to your experience bank so tailored CVs can use them?</div><div class="row" style="margin-top:12px"><button class="btn sm grow" onclick="S.pubNew=false;render()">Not now</button><button class="btn sm ai grow" onclick="S.pubNew=false;S.tab='bank';render();toast('3 lines added to bank')">Add to bank</button></div></div>`:""}
+  <div class="sec">Profile</div>
+  <div class="list">${secs.slice(0,2).map(s=>secRow(...s)).join("")}</div>
+  <div class="sec">Experience</div>
+  <button class="btn full" style="margin-bottom:12px;background:hsla(var(--hue),70%,45%,.22);color:hsl(var(--hue),90%,72%);border:1px dashed hsla(var(--hue),80%,60%,.5)" onclick="sheetNewJob()">＋ Add new job</button>
+  <div class="list">${BASE_JOBS.map((j,i)=>`<button class="li" onclick="sheetJob(${i})"><div class="grow"><div class="t" style="font-size:15px">${j.role}</div><div class="s">${j.org} · ${j.when}</div></div><span class="xs muted">${j.b.length}</span><span class="chev">›</span></button>`).join("")}</div>
+  <div class="sec">Skills & credentials</div>
+  <div class="list">${secs.slice(2).map(s=>secRow(...s)).join("")}</div>
+  <div class="list"><button class="li" onclick="toast('Same History as today: restore any version')"><div class="section-ic">🕘</div><div class="grow"><div class="t" style="font-size:15px">History</div><div class="s">Every published version</div></div><span class="chev">›</span></button></div>`;
+}
+function secRow(ic,t,s,fn){return `<button class="li" onclick="${fn}"><div class="section-ic">${ic}</div><div class="grow"><div class="t" style="font-size:15px">${t}</div><div class="s" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(s)}</div></div><span class="chev">›</span></button>`}
+function addRowHtml(v="",ph="",textarea=false){return `<div class="rowedit">${textarea?`<textarea class="in grow" style="min-height:70px" placeholder="${ph}">${esc(v)}</textarea>`:`<input class="in grow" value="${esc(v)}" placeholder="${ph}">`}<button class="del" onclick="this.parentElement.remove()">✕</button></div>`}
+function addRow(btn,ph,ta){btn.insertAdjacentHTML("beforebegin",addRowHtml("",ph,ta));btn.previousElementSibling.querySelector(".in").focus()}
+const doneBtn=(msg="Saved to draft")=>`<button class="btn primary full" style="margin-top:6px" onclick="dirty();closeSheet();render();toast('${msg}')">Done</button>`;
+
+function sheetHeader(){
+  openSheet(`<h3>Name, title & contact</h3>
+  <div class="field" style="margin-top:12px"><label>Full name</label><input class="in" value="${esc(CV.name)}"></div>
+  <div class="field"><label>Headline / title</label><textarea class="in" style="min-height:64px">${esc(CV.title)}</textarea></div>
+  <button class="btn sm ai-soft" style="margin:-2px 0 14px" onclick="aiOptions('Headline',[ 'Senior Data Engineer · Azure Data Platforms · Team Lead','Senior Data Engineer & Azure Solution Architect','Data Engineering Lead · Azure, Databricks & Kafka'])">✨ Suggest headlines</button>
+  <div class="field"><label>Contact lines (email, phone, city, links)</label>${CV.contact.map(c=>addRowHtml(c)).join("")}<button class="btn sm full" onclick="addRow(this,'e.g. h2ganesh.com')">＋ Add contact line</button></div>
+  ${doneBtn()}`);
+}
+function sheetSummary(){
+  openSheet(`<h3>Summary</h3>
+  <div class="field" style="margin-top:12px"><textarea class="in" id="sumBox" style="min-height:200px">${esc(CV.summary)}</textarea></div>
+  <div class="xs muted" style="margin:-4px 4px 10px">${CV.summary.split(/\s+/).length} words · ideal 50–80</div>
+  <div class="row" style="flex-wrap:wrap;gap:8px;margin-bottom:6px">
+    <button class="btn sm ai-soft" onclick="aiRewrite('Summary','sumBox','shorter')">✨ Shorter</button>
+    <button class="btn sm ai-soft" onclick="aiRewrite('Summary','sumBox','impact')">✨ More impact</button>
+    <button class="btn sm ai-soft" onclick="aiRewrite('Summary','sumBox','grammar')">✨ Fix grammar</button>
+  </div>
+  ${doneBtn()}`);
+}
+function sheetSkills(){
+  openSheet(`<h3>Skills</h3><div class="small muted" style="margin-bottom:12px">Tap ✕ to remove. Add skills to any group, or add a new group.</div>
+  ${CV.skills.map(([g,items],gi)=>`<div class="card" style="padding:14px"><div class="row" style="margin-bottom:10px"><input class="in grow" style="padding:9px 12px;font-weight:600" value="${esc(g)}"><button class="del" onclick="this.closest('.card').remove()">🗑</button></div>
+    <div>${items.map(s=>`<span class="skill-chip">${esc(s)}<button onclick="this.parentElement.remove()">✕</button></span>`).join("")}</div>
+    <div class="row" style="margin-top:4px"><input class="in grow" style="padding:9px 12px" placeholder="Add a skill" onkeydown="if(event.key==='Enter'){addChip(this)}"><button class="btn sm" onclick="addChip(this.previousElementSibling)">Add</button></div></div>`).join("")}
+  <button class="btn full" onclick="toast('New empty group added')">＋ Add skill group</button>
+  <button class="btn sm ai-soft full" style="margin-top:10px" onclick="aiOptions('Skills from your experience',['Add “ETL monitoring” (Ebicus, ING)','Add “Data quality” (ING, Ebicus)','Add “SFTP” (ING)','Add “Pandas / NumPy” (AB InBev BI)'],true)">✨ Find skills I've used but not listed</button>
+  ${doneBtn()}`);
+}
+function addChip(inp){const v=inp.value.trim();if(!v)return;inp.closest('.card').querySelector('div:nth-child(2)').insertAdjacentHTML('beforeend',`<span class="skill-chip">${esc(v)}<button onclick="this.parentElement.remove()">✕</button></span>`);inp.value=""}
+function pairSheet(title,list,ph1,ph2,addLbl){
+  openSheet(`<h3>${title}</h3><div style="margin-top:12px">${list.map(([a,b])=>`<div class="card" style="padding:12px"><div class="rowedit"><input class="in grow" value="${esc(a)}" placeholder="${ph1}"><button class="del" onclick="this.closest('.card').remove()">✕</button></div><input class="in" value="${esc(b)}" placeholder="${ph2}"></div>`).join("")}
+  <button class="btn full" onclick="this.insertAdjacentHTML('beforebegin','<div class=&quot;card&quot; style=&quot;padding:12px&quot;><input class=&quot;in&quot; style=&quot;margin-bottom:8px&quot; placeholder=&quot;${ph1}&quot;><input class=&quot;in&quot; placeholder=&quot;${ph2}&quot;></div>')">＋ ${addLbl}</button></div>${doneBtn()}`);
+}
+function sheetCerts(){pairSheet("Certifications",CV.certs,"Certification name","Issuer · Month Year","Add certification")}
+function sheetEdu(){pairSheet("Education",CV.edu,"Degree","School · years","Add education")}
+
+function sheetNewJob(){
+  openSheet(`<h3>Add new job</h3><div class="small muted" style="margin-bottom:12px">Goes to the top of Experience as a draft.</div>
+  <div class="field"><label>Role</label><input class="in" placeholder="e.g. Lead Data Engineer"></div>
+  <div class="field"><label>Company</label><input class="in" placeholder="Company"></div>
+  <div class="row"><div class="field grow"><label>From</label><input class="in" placeholder="Jan 2027"></div><div class="field grow"><label>To</label><input class="in" value="Present"></div></div>
+  <div class="field"><label>City, country</label><input class="in" placeholder="Amsterdam, Netherlands"></div>
+  <div class="field"><label>What you did: rough notes are fine</label><textarea class="in" id="notesBox" style="min-height:110px" placeholder="e.g. built kafka pipelines for payments, set up dq checks, cut failed loads a lot, lead 3 devs"></textarea></div>
+  <button class="btn ai full" style="margin-bottom:10px" onclick="aiBullets('notesBox')">✨ Turn my notes into CV bullets</button>
+  <button class="btn primary full" onclick="dirty();closeSheet();render();toast('Added to draft. Tap Publish when ready')">Add to draft</button>`);
+}
+function sheetJob(i){
+  const j=BASE_JOBS[i];
+  openSheet(`<h3>Edit job</h3>
+  <div class="field" style="margin-top:12px"><label>Role</label><input class="in" value="${esc(j.role)}"></div>
+  <div class="field"><label>Company</label><input class="in" value="${esc(j.org)}"></div>
+  <div class="row"><div class="field grow"><label>Dates</label><input class="in" value="${esc(j.when)}"></div><div class="field grow"><label>City</label><input class="in" value="${esc(j.loc)}"></div></div>
+  <div class="field"><label>Bullets</label>${j.b.map(b=>addRowHtml(b,"",true)).join("")}<button class="btn sm full" onclick="addRow(this,'What you did and the impact',true)">＋ Add bullet</button></div>
+  <button class="btn ai-soft full" style="margin-bottom:10px" onclick="aiPolishJob(${i})">✨ Polish these bullets with AI</button>
+  <div class="row"><button class="btn danger grow" onclick="closeSheet();dirty();render();toast('Job removed from draft')">Delete job</button><button class="btn primary grow" onclick="dirty();closeSheet();render();toast('Saved to draft')">Done</button></div>`);
+}
+
+// ---------- shared AI helpers (mock) ----------
+const AI_SUM={
+  shorter:"Senior Data Engineer with 10+ years building Azure data platforms (Databricks, Synapse, Data Factory, Kafka) and the products on top of them. Leads and mentors engineers and turns product requirements into architecture. Microsoft Azure Solutions Architect Expert.",
+  impact:"Senior Data Engineer and Azure architect with 10+ years delivering end-to-end data platforms, from Python and PySpark pipelines on Databricks, Synapse and Kafka to the dashboards and apps on top. Cut processing costs by 25% and manual effort by up to 60% across roles; leads and mentors engineers and works directly with product owners. Microsoft Azure certified (Solutions Architect Expert).",
+  grammar:ORIG_SUMMARY
+};
+function aiThinking(title,then){
+  openSheet(`<div class="ai-card" style="margin:6px 0 0"><div class="hd"><span class="ai-pill">✨ AI</span> ${title}</div><div class="small typing" style="color:#d7d0f5">Writing with OpenAI, using only facts from your CV</div></div>`);
+  setTimeout(then,1100);
+}
+function aiRewrite(label,boxId,mode){
+  const cur=document.getElementById(boxId).value;
+  aiThinking(label+" · "+{shorter:"shorter",impact:"more impact",grammar:"fix grammar"}[mode],()=>{
+    const out=AI_SUM[mode];
+    openSheet(`<h3><span class="ai-text">✨ Suggestion</span></h3><div class="xs muted" style="margin:4px 0 12px">Every number and tool below already appears in your CV.</div>
+    <div class="opt on">${esc(out)}</div>
+    <div class="row"><button class="btn grow" onclick="sheetSummary()">Keep mine</button><button class="btn ai grow" onclick="CV.summary=AI_SUM['${mode}'];dirty();sheetSummary();toast('Summary updated in draft')">Use this</button></div>`);
+  });
+}
+function aiOptions(title,opts,multi){
+  aiThinking(title,()=>{
+    openSheet(`<h3><span class="ai-text">✨ ${title}</span></h3><div class="xs muted" style="margin:4px 0 12px">${multi?"Pick any. Each one is backed by a line already in your CV.":"Pick one, or keep yours."}</div>
+    ${opts.map((o,i)=>`<div class="opt ${!multi&&i===0?"on":""}" onclick="${multi?"this.classList.toggle('on')":"this.parentElement.querySelectorAll('.opt').forEach(x=>x.classList.remove('on'));this.classList.add('on')"}">${esc(o)}</div>`).join("")}
+    <div class="row"><button class="btn grow" onclick="closeSheet()">Cancel</button><button class="btn ai grow" onclick="dirty();closeSheet();render();toast('Applied to draft')">Apply</button></div>`);
+  });
+}
+function aiBullets(boxId){
+  const notes=(document.getElementById(boxId)||{}).value||"";
+  aiThinking("Turning notes into bullets",()=>{
+    openSheet(`<h3><span class="ai-text">✨ Your notes, as CV bullets</span></h3><div class="xs muted" style="margin:4px 0 12px">Tick the ones to keep. I didn't add numbers you didn't give me.</div>
+    ${["Built Kafka-based data pipelines for payment data flows.","Set up automated data-quality checks, significantly reducing failed loads.","Led a team of three developers through design, delivery and code review."].map(b=>`<div class="opt on" onclick="this.classList.toggle('on')">✓ ${b}</div>`).join("")}
+    <div class="alert a-warn xs">💡<div>You wrote “cut failed loads a lot”. Do you know roughly how much (e.g. 40%)? A real number makes this bullet much stronger.</div></div>
+    <div class="row"><button class="btn grow" onclick="sheetNewJob()">Back</button><button class="btn ai grow" onclick="dirty();closeSheet();render();toast('Job added to draft with 3 bullets')">Add bullets</button></div>`);
+  });
+}
+function aiPolishJob(i){
+  const j=BASE_JOBS[i];
+  aiThinking("Polishing "+j.org,()=>{
+    openSheet(`<h3><span class="ai-text">✨ Polished bullets</span></h3><div class="xs muted" style="margin:4px 0 12px">Stronger verbs, outcome first. Same facts and numbers.</div>
+    ${j.b.slice(0,3).map(b=>`<div class="opt on" onclick="this.classList.toggle('on')"><div class="xs muted" style="text-decoration:line-through">${esc(b)}</div>${esc(b.replace(/^(Engineered|Optimized|Crafted|Directed|Translated|Led development of|Automated)/,"Delivered").replace(/ significantly| robust| seamless/g,""))}</div>`).join("")}
+    <div class="row"><button class="btn grow" onclick="sheetJob(${i})">Back</button><button class="btn ai grow" onclick="dirty();closeSheet();render();toast('Bullets updated in draft')">Use selected</button></div>`);
+  });
+}
+function publishCv(){
+  openSheet(`<h3>Publish your CV?</h3><div class="small" style="color:#c3cde2;margin:6px 0 16px">Updates h2ganesh.com/cv and the PDF. The previous version goes to History. Same as today.</div>
+  <button class="btn primary full" onclick="S.cvEdits=false;S.pubNew=true;closeSheet();render();toast('Published')">Publish</button>`);
+}
+
+// =====================================================================
+// BANK
+// =====================================================================
+function bankHome(){
+  return `
+  <div class="ai-card"><div class="hd"><span class="ai-pill">✨ AI</span> Drafted for you</div>
+    <div class="small" style="color:#d7d0f5">I read your CV, your older resume data and Resuviq, and wrote <b>41 items</b> across 7 roles and 3 projects. <b>4 new ones</b> need a quick yes from you.</div>
+    <div class="row" style="margin-top:12px"><button class="btn sm grow" onclick="aiThinking('Re-drafting from your sources',()=>{closeSheet();toast('Up to date: nothing new found')})">↻ Re-draft</button><button class="btn sm ai grow" onclick="sheetAiWrite()">✨ Write with AI</button></div></div>
+  ${BANK.map((g,gi)=>`<div class="sec">${g.org}</div><div class="list">${g.items.map((i,ii)=>`<div class="bi ${i[3]?"rev":""}"><div class="pubdot" style="color:${i[2]?"var(--ok)":"var(--muted)"}">${i[2]?"●":"○"}</div>
+    <div class="grow"><div class="small">${esc(i[0])}</div><div class="tags">${i[3]?'<span class="ai-pill" style="font-size:10px;padding:1px 7px">✨ AI draft</span>':""}${i[1].map(t=>`<span>${t}</span>`).join("")}</div>
+    <div class="row" style="margin-top:10px;gap:8px">${i[3]?`<button class="btn sm grow" onclick="this.closest('.bi').remove();toast('Removed')">✕ Not true</button><button class="btn sm primary grow" onclick="this.closest('.bi').classList.remove('rev');this.parentElement.remove();toast('Confirmed')">✓ Correct</button>`
+      :`<button class="btn sm ai-soft" onclick="aiImprove(${gi},${ii})">✨ Improve</button><button class="btn sm" onclick="toast('Edit sheet')">Edit</button>`}</div></div></div>`).join("")}
+    <button class="li" style="color:hsl(var(--hue),90%,70%);min-height:48px;justify-content:center" onclick="sheetAiWrite('${esc(g.org)}')">＋ Add to ${g.org}</button></div>`).join("")}
+  <div class="xs muted" style="text-align:center;margin:6px 0 10px">● on your public CV · ○ bank only · yellow edge = AI draft, needs your yes</div>`;
+}
+function sheetAiWrite(org){
+  openSheet(`<h3><span class="ai-text">✨ Write with AI</span></h3><div class="small muted" style="margin:4px 0 14px">Tell me what you did in your own words, as messy as you like. I'll turn it into clean bank items.</div>
+  <div class="field"><label>Where</label><select class="in">${BANK.map(g=>`<option ${g.org===org?"selected":""}>${g.org}</option>`).join("")}</select></div>
+  <div class="field"><label>Your notes</label><textarea class="in" id="bankNotes" style="min-height:120px">handled client complaints about wrong files from DQE, debugged xfb issues with ops, wrote runbook so others can fix it, onboarded 2 new joiners</textarea></div>
+  <button class="btn ai full" onclick="aiBankResult()">✨ Write bank items</button>`);
+}
+function aiBankResult(){
+  aiThinking("Writing bank items",()=>{
+    openSheet(`<h3><span class="ai-text">✨ 3 items from your notes</span></h3><div class="xs muted" style="margin:4px 0 12px">Tick what's right. Tags are added so the tailor can match them to jobs.</div>
+    ${[["Resolved client escalations on incorrect DQE output files, working with operations to debug XFB delivery issues.","incident handling · stakeholders"],["Wrote a runbook for XFB delivery issues so the wider team can resolve them independently.","documentation · knowledge sharing"],["Onboarded two new engineers to the Data Quality Engine.","mentoring · onboarding"]].map(([t,tg])=>`<div class="opt on" onclick="this.classList.toggle('on')">✓ ${t}<div class="xs muted" style="margin-top:4px">${tg}</div></div>`).join("")}
+    <div class="row"><button class="btn grow" onclick="sheetAiWrite()">Back</button><button class="btn ai grow" onclick="closeSheet();toast('3 items added to your bank')">Add to bank</button></div>`);
+  });
+}
+function aiImprove(gi,ii){
+  const it=BANK[gi].items[ii][0];
+  aiThinking("Improving this item",()=>{
+    openSheet(`<h3><span class="ai-text">✨ Stronger version</span></h3>
+    <div class="xs muted" style="margin:8px 0 4px">Now</div><div class="small" style="color:#8f9bb5;margin-bottom:12px">${esc(it)}</div>
+    <div class="opt on">${esc(it.replace(/^Engineered/,"Designed and built").replace(/^Created/,"Built").replace(/^Oversaw/,"Owned"))}</div>
+    <div class="xs muted" style="margin:-4px 4px 10px">Stronger verb only. I won't add outcomes you haven't told me about.</div>
+    <div class="alert a-warn xs">💡<div>Want it even stronger? Add a real number: how many pipelines, files per day or sources? <input class="in" style="margin-top:8px;padding:9px 12px" placeholder="e.g. 12 pipelines, ~3,000 files/day"></div></div>
+    <div class="row"><button class="btn grow" onclick="closeSheet()">Keep mine</button><button class="btn ai grow" onclick="closeSheet();toast('Bank item updated')">Use this</button></div>`);
+  });
+}
+
+// =====================================================================
+// APPLICATIONS
+// =====================================================================
+const APPS=[["strong","Link sent","b-ok",3,"Today"],["stretch","Interview","b-acc",7,"16 Dec"],["notfit","Feedback only","b-bad",0,"15 Dec"]];
+function appCards(n){
+  return APPS.slice(0,n||APPS.length).map(([k,st,cls,views,when])=>{const d=SC[k];return `<button class="card app" onclick="openApp('${k}')">
+    <div class="top"><div><h4>${d.job.title}</h4><div class="small muted">${d.job.company}</div></div><div class="fitpill" style="color:${col(d.score)}">${d.score}</div></div>
+    <div class="meta"><span class="badge ${cls}">${st}</span>${views?`<span class="badge b-mut">👁 ${views} views</span>`:""}<span class="badge b-mut">${when}</span></div></button>`}).join("");
+}
+function appsHome(){
+  return `<div class="chips" style="margin-bottom:10px">${["All","Link sent","Interview","Feedback only"].map((c,i)=>`<button class="chip ${i===0?"on":""}">${c}</button>`).join("")}</div>${appCards()}`;
+}
+function openApp(k){S.sc=k;S.tab="tailor";S.fetched=true;S.rev={};S.screen=SC[k].verdict==="skip"?"fit":"share";render()}
+
+// =====================================================================
+// SHEETS
+// =====================================================================
+function openSheet(html){$("#sheet").innerHTML='<div class="grab"></div>'+html;$("#sheetWrap").classList.add("show")}
+function closeSheet(){$("#sheetWrap").classList.remove("show")}
+function sheetShortcut(){
+  openSheet(`<h3>Tailor from any app</h3><div class="small" style="color:#c3cde2;margin-bottom:14px">Add the <b>“Tailor this job”</b> Shortcut once. Then in LinkedIn, Safari, Mail or WhatsApp:</div>
+  <div class="list">${[["1","Tap Share on a job or select the recruiter's text"],["2","Pick “Tailor this job”"],["3","This screen opens with the job filled in"]].map(s=>`<div class="li"><div class="ic-tile" style="background:hsla(var(--hue),60%,30%,.5);font-weight:700">${s[0]}</div><div class="grow small">${s[1]}</div></div>`).join("")}</div>
+  <button class="btn primary full" onclick="closeSheet();toast('Opens the Shortcuts app to add it')">Add Shortcut</button>`);
+}
+function sheetNotes(){const k=S.tab+":"+(S.tab==="tailor"?S.screen:"home");openSheet(`<h3>Build notes</h3><div class="small" style="color:#e9dcb5;line-height:1.6">${NOTES[k]||""}</div>`)}
+
+render();
+</script>
+</body>
+</html>
