@@ -58,6 +58,8 @@ const ROWS: Row[] = [
   ["git", "Git / version control", ["git", "github", "gitlab", "version control"], "devops", ["cicd"]],
   ["ghactions", "GitHub Actions", ["github actions"], "devops", ["cicd"]],
   ["powerbi", "Power BI", ["power bi", "powerbi"], "bi", ["tableau"]],
+  ["bi", "Business intelligence", ["business intelligence", "bi", "data & analytics", "data and analytics", "analytics"], "bi", ["powerbi", "reporting", "dwh"]],
+  ["reporting", "Reporting / dashboards", ["reporting", "dashboards", "dashboard", "reports"], "bi", ["powerbi", "bi"]],
   ["tableau", "Tableau", ["tableau"], "bi", ["powerbi"]],
   ["dax", "DAX / Power Query", ["dax", "power query"], "bi", ["powerbi"]],
   ["ssis", "SSIS / SQL Server", ["ssis", "sql server"], "bi", ["sql", "adf"]],
@@ -73,6 +75,7 @@ const ROWS: Row[] = [
   ["llm", "GenAI / LLMs", ["openai", "llm", "llms", "gpt", "generative ai", "genai", "gen ai", "gen ai-assisted", "genai-assisted", "ai-assisted", "prompt engineering", "copilot"], "ai", ["rag"]],
   ["foundry", "Azure AI Foundry", ["microsoft foundry", "azure ai foundry", "ai foundry", "azure openai"], "ai", ["llm", "azure"]],
   ["rag", "RAG", ["rag", "retrieval-augmented"], "ai", ["llm"]],
+  ["ai", "AI", ["ai", "artificial intelligence", "kunstmatige intelligentie"], "ai", ["llm", "ml"]],
   ["ml", "Machine learning", ["machine learning", "predictive models", "ml models", "ai/ml", "ml pipelines", "ml solutions"], "ai", ["pandas"]],
   ["pytorch", "PyTorch / TensorFlow", ["pytorch", "tensorflow", "keras"], "ai", ["ml"]],
   ["sklearn", "scikit-learn", ["scikit-learn", "sklearn"], "ai", ["ml", "pandas"]],
@@ -134,13 +137,13 @@ export const FAMILY: Record<string, string[]> = {
   "Data science / ML": ["ml", "pandas", "llm", "rag"],
   "ML engineering": ["pytorch", "sklearn", "mlops", "ml"],
   "Platform / DevOps": ["kubernetes", "terraform", "docker", "cicd", "monitoring", "ghactions"],
-  "Business intelligence": ["powerbi", "tableau", "dax", "ssis", "looker"],
+  "Business intelligence": ["powerbi", "tableau", "dax", "ssis", "looker", "bi", "reporting"],
   "ERP / SAP": ["sap"],
 };
 /** families Hari's career supports, strongest first */
 export const MY_FAMILIES = ["Data engineering", "Business intelligence", "Platform / DevOps", "Data science / ML", "ML engineering", "Frontend / web"];
 /** job titles his career can honestly target; anything else is a different profession */
-export const TITLE_OK = /\b(engineer|developer|architect|programmer|analyst|devops|bi|data|platform|cloud|etl|ml)\b/i;
+export const TITLE_OK = /\b(engineer|engineering|developer|architect|programmer|analyst|devops|bi|data|platform|cloud|etl|ml|intelligence|analytics|ontwikkelaar|analist|architectuur)\b/i;
 
 /** employers whose sector isn't written in the bullets (facts, not guesses) */
 export const ORG_DOMAINS: [RegExp, string][] = [
@@ -158,7 +161,8 @@ export function hitAlias(text: string, id: string): string | undefined {
   const sk = SK[id];
   if (!sk) return undefined;
   const i = sk.re.findIndex((r) => r.test(text));
-  return i >= 0 ? sk.al[i] : undefined;
+  if (i < 0) return undefined;
+  return TRANSLATED.has(`${id}|${sk.al[i]}`) ? sk.label : sk.al[i];
 }
 /** a term the dictionary doesn't know (from a job): provisional, for labels + regex only */
 export function provisional(term: string): Skill {
@@ -169,7 +173,10 @@ export function provisional(term: string): Skill {
 export const label = (id: string) => SK[id]?.label ?? id.replace(/^\?/, "");
 
 /** a term the engine learned from your jobs (approved by you in "Close the gaps") */
-export interface LearnedTerm { term: string; label: string; mapsTo?: string; cat: Cat; related: string[]; status: "approved" | "ignored"; seen: number; at: string }
+export interface LearnedTerm { term: string; label: string; mapsTo?: string; cat: Cat; related: string[]; status: "approved" | "ignored"; seen: number; at: string;
+  /** learned by the engine itself (an AI translation that code verified), not by your answer */ auto?: boolean; lang?: "en" | "nl" }
+/** id|alias pairs that are translations: matched in a job, but shown/written under the English label */
+const TRANSLATED = new Set<string>();
 export const CATS: Cat[] = ["lang", "data", "cloud", "devops", "bi", "web", "store", "ai", "soft", "domain", "other"];
 const learnedId = (t: string) => "l:" + t.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
 /** register approved terms so tag() recognises them in every job */
@@ -179,6 +186,7 @@ export function applyLearned(terms: LearnedTerm[]) {
     const alias = t.term.toLowerCase().trim();
     if (t.mapsTo && SK[t.mapsTo] && SK[t.mapsTo].cat !== "unknown") {
       if (!SK[t.mapsTo].al.includes(alias)) { SK[t.mapsTo].al.push(alias); SK[t.mapsTo].re.push(wordRe(alias)); }
+      if (t.lang === "nl") TRANSLATED.add(`${t.mapsTo}|${alias}`);
       continue;
     }
     const id = learnedId(t.term);

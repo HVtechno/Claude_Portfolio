@@ -45,6 +45,12 @@ Report: `Claude outputs/engine-test-report.html`.
 - Answers are remembered (`cv_engine_memory`), so similar jobs don't ask again. Approved terms go to `cv_engine_terms`. See and forget them under **My skills → What the engine has learned**.
 - **Publish this CV on my portfolio** (tailored CV and letter screens) is off by default. Turning it on asks first, then uses the editor's normal Publish: /cv and the CV draft become this tailored CV, and earlier versions stay in History. Letters are never published.
 
+## English and Dutch postings
+- Dutch postings are read in English: the AI reader names each requirement in English and also returns the posting's own words. When code confirms the words are in the posting and the English name is one known skill, the engine learns the Dutch word by itself (`cv_engine_terms`, marked auto). The next Dutch job is then read correctly even without AI.
+- Only grammar is fixed in code: Dutch filler words and section headings (benefits, company blurb and contact are skipped). Personality traits (communication, hands-on mentality) are never counted as requirements.
+- Dutch: an explicit ask ("vloeiend Nederlands", "fluent Dutch") caps at 40; "preferred" warns; a posting merely written in Dutch caps at 64 (stretch) with a note to ask the recruiter.
+- Wrongly learned words: My skills → What the engine has learned → remove. Removed auto words are kept as "ignored" so they are not learned again.
+
 ## New files
 `lib/cv/engine/*` · `app/api/cv/engine/*` · `app/api/cv/a/[slug]/pdf/route.ts` · `app/cv/studio/page.tsx` ·
 `app/cv/a/[slug]/page.tsx` · `components/cv/engine/*` · `middleware.ts` · `supabase/cv_engine.sql` · `supabase/cv_engine_memory.sql` · `lib/cv/engine/gaps.ts` · `app/api/cv/engine/{gaps,gaps/draft,gaps/apply,memory}` ·

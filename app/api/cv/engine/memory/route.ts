@@ -3,7 +3,7 @@
 //   DELETE { key } | { term }  -> forget one answer / one learned term (the next job asks again)
 import { NextResponse } from "next/server";
 import { isAuthed } from "@/lib/cv/auth";
-import { forgetMemory, forgetTerm, listMemory, listTerms } from "@/lib/cv/engine/store";
+import { forgetMemory, forgetTerm, listMemory, listTerms, saveTerms } from "@/lib/cv/engine/store";
 import { bad, deny, readJson } from "@/lib/cv/engine/api";
 
 export const runtime = "nodejs";
@@ -19,7 +19,12 @@ export async function DELETE(req: Request) {
   const body = await readJson(req);
   try {
     if (body?.key) await forgetMemory(String(body.key));
-    else if (body?.term) await forgetTerm(String(body.term));
+    else if (body?.term) {
+      // a word the engine learned by itself is kept as "ignored", so it is not learned again from the next job
+      const t = (await listTerms()).find((x) => x.term.toLowerCase() === String(body.term).toLowerCase());
+      if (t?.auto) await saveTerms([{ ...t, status: "ignored", at: new Date().toISOString() }]);
+      else await forgetTerm(String(body.term));
+    }
     else return bad();
     return NextResponse.json({ ok: true });
   } catch (e) { console.error("[engine] forget failed:", e); return bad("storage", 500); }

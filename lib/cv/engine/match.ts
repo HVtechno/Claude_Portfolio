@@ -77,6 +77,7 @@ export function match(G: Graph, job: Job): Match {
       : `Role type is “${job.family}”, outside your career graph → capped at 25`);
   }
   if (job.dutch === "required") { score = Math.min(score, 40); caps.push("Fluent Dutch required → capped at 40"); }
+  if (job.dutch === "posting" && score > 64) { score = 64; caps.push("The posting is written in Dutch, so Dutch is probably expected → at most a stretch (64)"); }
   if (out.length < 3) { score = Math.min(score, 30); caps.push(`Only ${out.length} requirement${out.length === 1 ? "" : "s"} could be read → not enough to judge (capped at 30)`); }
   const mustMissing = must.filter((r) => r.status === "missing").length;
   if (must.length && mustMissing / must.length > 0.5) { score = Math.min(score, 35); caps.push(`${mustMissing} of ${must.length} must-haves missing → capped at 35`); }

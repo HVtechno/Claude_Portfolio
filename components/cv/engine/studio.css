@@ -159,7 +159,9 @@
   .cs .ttl { font-size: 17px; }
   .cs .prog { max-width: 520px; margin: 8px auto 0; }
   .cs .scroll { left: var(--side); top: var(--hb, 56px); padding: 26px max(32px, calc((100% - 1160px) / 2)) var(--pb, 120px); }
-  .cs .scroll > :not(.cols) { max-width: 760px; margin-left: auto; margin-right: auto; }
+  /* !important: some hints carry an inline margin, which would push them out of the centred column */
+  .cs .scroll > :not(.cols) { max-width: 760px; margin-left: auto !important; margin-right: auto !important; }
+  .cs .scroll > .xs, .cs .scroll > .sec { padding-left: 4px; padding-right: 4px; }
   .cs .sec { margin-top: 22px; }
 
   .cs .cols { display: grid; gap: 0 28px; align-items: start; }

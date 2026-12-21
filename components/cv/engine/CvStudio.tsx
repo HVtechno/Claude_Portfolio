@@ -71,8 +71,9 @@ export default function CvStudio() {
     if (jd.trim().length < 40) return toast("Paste a bit more of the job first");
     setBusy(["Reading the job", "Matching it to your career graph", "Scoring your fit"]);
     try {
-      const r = await api<Fit>("/api/cv/engine/fit", "POST", { jd });
-      setFit(r); setApp(null); setBusy(null); go("fit"); setGraph(null); setGapsData(null); setGapAns({}); setSessionFacts([]);
+      const r = await api<Fit & { learnedNow?: string[] }>("/api/cv/engine/fit", "POST", { jd });
+      setFit(r); setApp(null); setBusy(null); go("fit"); setGraph(null); setGapsData(null); setGapAns({}); setSessionFacts([]); setMem(null);
+      if (r.learnedNow?.length) toast(`🧠 Learned ${r.learnedNow.length} new word${r.learnedNow.length > 1 ? "s" : ""}: ${r.learnedNow.slice(0, 2).join(", ")}${r.learnedNow.length > 2 ? "…" : ""}`);
     } catch (e) { fail(e); }
   }
   async function generate(force = false) {
@@ -212,13 +213,14 @@ export default function CvStudio() {
           <div className="v"><div><b>{m.score}</b><span>FIT</span></div></div></div>
         <div className="grow"><div className="verdict" style={{ color: col(m.score) }}>{vt}</div>
           <div className="small muted" style={{ marginTop: 5 }}>{j.title}{j.company ? ` · ${j.company}` : ""}</div>
-          <div style={{ marginTop: 7 }}><span className="badge b-mut">{j.family} · {j.seniority}{j.source === "ai" ? " · AI-read" : ""}</span></div></div>
+          <div style={{ marginTop: 7 }}><span className="badge b-mut">{j.family} · {j.seniority}{j.source === "ai" ? " · AI-read" : ""}{j.lang === "nl" ? " · 🇳🇱 read in English" : ""}</span></div></div>
       </div></div>
       <div className="ai-card"><div className="row" style={{ marginBottom: 6 }}><span className="pill">✨ Verdict</span></div><div className="small" style={{ color: "#e2dcfa" }}>{verdictTxt}</div></div>
       {m.caps.map((c, i) => <div key={i} className="alert a-bad">⛔<div>{c}</div></div>)}
       {m.confidence === "low" && m.verdict !== "skip" && <div className="alert a-warn">ℹ︎<div>Only {m.reqs.length} requirements to go on, so this score is a rough guess. Ask the recruiter for the full job description.</div></div>}
       {j.dutch === "preferred" && <div className="alert a-warn">⚠︎<div>Dutch is listed as preferred and isn&apos;t on your CV. Expect the question.</div></div>}
-      {m.verdict !== "skip" && !m.caps.length && j.dutch !== "preferred" && <div className="alert a-ok">✓<div>No blockers: role type, language and years all fit.</div></div>}
+      {j.dutch === "posting" && <div className="alert a-warn">🇳🇱<div>This posting is in Dutch but doesn&apos;t ask for Dutch. It was read in English, and your CV stays in English. Ask the recruiter whether English is fine.</div></div>}
+      {m.verdict !== "skip" && !m.caps.length && j.dutch !== "preferred" && j.dutch !== "posting" && <div className="alert a-ok">✓<div>No blockers: role type, language and years all fit.</div></div>}
       {(() => {
         const memo = m.reqs.filter((r) => r.memo);
         const open = m.reqs.filter((r) => !r.memo && (r.status === "missing" || r.status === "listed" || (r.status === "related" && r.imp === "must")));
@@ -266,6 +268,7 @@ export default function CvStudio() {
     const miss = must.filter((r) => r.status === "missing").length;
     if (!m.famOk) { sc = Math.min(sc, 25); cap = "different profession"; }
     if (fit.job.dutch === "required") { sc = Math.min(sc, 40); cap = "Dutch required"; }
+    if (fit.job.dutch === "posting" && sc > 64) { sc = 64; cap = "Dutch posting → at most 64"; }
     if (must.length && miss / must.length > 0.5) { sc = Math.min(sc, 35); cap = `${miss} must-haves missing`; }
     else if (miss >= 2) { sc = Math.min(sc, 64); cap = `${miss} must-haves missing → capped at 64`; }
     return { sc, cap };
@@ -493,7 +496,7 @@ export default function CvStudio() {
         {mem.facts.length > 0 && <div className="list">{mem.facts.map((f) => <div key={f.key} className="li"><div className="grow"><div className="small" style={{ fontWeight: 600 }}>{f.term} <span className={`badge ${f.v === "no" || f.v === "reject" ? "b-warn" : "b-ok"}`}>{{ yes: "yes", little: "a little", no: "not yet", accept: "evidence", reject: "no" }[f.v]}</span></div>
           <div className="xs muted">{f.line || f.quote || ""}</div><div className="xs muted">{f.org ? `${f.org} · ` : ""}from {f.job || "a job"} · {new Date(f.at).toLocaleDateString()}</div></div>
           <button className="xs" style={{ color: "var(--bad)" }} onClick={() => api("/api/cv/engine/memory", "DELETE", { key: f.key }).then(() => { loadMem(); toast("Forgotten: the next job will ask again"); })}>forget</button></div>)}</div>}
-        {mem.terms.length > 0 && <><div className="xs muted" style={{ margin: "4px 4px 8px" }}>Dictionary terms you approved or ignored</div><div className="list">{mem.terms.map((t) => <div key={t.term} className="li"><div className="grow"><div className="small" style={{ fontWeight: 600 }}>{t.term} <span className={`badge ${t.status === "approved" ? "b-ok" : "b-mut"}`}>{t.status}</span></div><div className="xs muted">{t.mapsTo ? `same as ${t.mapsTo}` : `${t.label} · ${t.cat}`}</div></div>
+        {mem.terms.length > 0 && <><div className="xs muted" style={{ margin: "4px 4px 8px" }}>Dictionary terms you approved or ignored</div><div className="list">{mem.terms.map((t) => <div key={t.term} className="li"><div className="grow"><div className="small" style={{ fontWeight: 600 }}>{t.term} <span className={`badge ${t.status === "approved" ? "b-ok" : "b-mut"}`}>{t.status}</span></div><div className="xs muted">{t.mapsTo ? `means ${t.label}` : `${t.label} · ${t.cat}`}{t.auto ? ` · learned by itself${t.lang === "nl" ? " from a Dutch job" : ""}` : ""}</div></div>
           <button className="xs" style={{ color: "var(--bad)" }} onClick={() => api("/api/cv/engine/memory", "DELETE", { term: t.term }).then(() => { loadMem(); toast("Removed from the dictionary"); })}>remove</button></div>)}</div></>}
       </>}
     </>;

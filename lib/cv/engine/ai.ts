@@ -50,13 +50,17 @@ Return ONLY JSON:
   "location": "city or 'Remote', else empty",
   "seniority": "junior | mid | senior | lead",
   "years_required": number or null,
-  "language_requirements": [ { "language": "Dutch", "level": "required | preferred" } ],
+  "language_requirements": [ { "language": "Dutch", "level": "required | preferred" } ]   (only when the text explicitly asks for the language; a posting that is merely written in Dutch does not count),
   "domain": ["industry words, e.g. payments, banking, energy, retail, games"],
-  "requirements": [ { "term": "Azure Data Factory", "importance": "must | nice", "quote": "short quote from the posting" } ]
+  "posting_language": "en | nl",
+  "requirements": [ { "term": "Data modelling", "original": "datamodellering", "importance": "must | nice", "quote": "short quote from the posting" } ]
 }
 Rules for requirements:
 - Every skill, tool, technology, method, certification, diploma or responsibility the candidate must bring. Include non-technical ones (e.g. "PABO diploma", "stakeholder management").
-- term: 1-4 words, the posting's own wording. Split lists ("Spark and Airflow" -> two items).
+- term: 1-4 words, ALWAYS in English, using the usual English name of the skill, even when the posting is Dutch ("datamodellering" -> "Data modelling", "leidinggeven" -> "Team leadership", "data-architectuur" -> "Data architecture"). Product names stay as they are. Split lists ("Spark and Airflow" -> two items).
+- original: the same item in the posting's own words, 1-4 words copied exactly from the text (equal to term for an English posting).
+- Leave out personality traits and generic soft skills that cannot be shown on a CV (communication skills, hands-on mentality, strategic thinking, flexibility, enthusiasm, eagerness to learn). Keep concrete ones such as stakeholder management, team leadership, mentoring, agile.
+- Ignore benefits, salary, company description and contact details.
 - importance "nice" only when the posting marks it as a plus / nice-to-have / preferred / bonus.
 - 6-25 items, most important first. Never invent a requirement that is not in the text.`;
 
