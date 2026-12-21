@@ -220,3 +220,10 @@
 .cs .shutter { width: 74px; height: 74px; border-radius: 50%; background: #fff; box-shadow: 0 0 0 4px rgba(0, 0, 0, .5), 0 0 0 7px #fff; }
 .cs .shutter:active { transform: scale(.92); } .cs .shutter:disabled { opacity: .4; }
 @media (min-width: 1000px) { .cs .phone-only { display: none !important; } }
+/* switches: bigger invisible tap area, no double-tap zoom delay on iPhone */
+.cs .tgl { touch-action: manipulation; cursor: pointer; }
+.cs .tgl::before { content: ""; position: absolute; inset: -12px -10px; }
+/* photo in the tailored CV preview */
+.cs .paper .phead { display: flex; align-items: center; gap: 14px; }
+.cs .paper .phead img { width: 58px; height: 58px; border-radius: 50%; object-fit: cover; flex: none; box-shadow: 0 0 0 2px #e6ebf4; }
+@media (min-width: 1000px) { .cs .c-doc .paper .phead img { width: 76px; height: 76px; } }

@@ -117,6 +117,25 @@ export default function CvStudio() {
     try { const r = await api<{ app: Application }>("/api/cv/engine/applications", "PATCH", { slug: app.slug, ...body }); setApp(r.app); if (msg) toast(msg); loadRecent(); return r.app; }
     catch (e) { fail(e); }
   }
+  /** switches answer at once (optimistic), then save; a failed save flips them back */
+  async function flip(change: Partial<Application>, body: Record<string, unknown>, msg: string) {
+    if (!app) return;
+    const before = app;
+    setApp({ ...app, ...change, include: { ...app.include, ...(change.include || {}) } } as Application);
+    try { const r = await api<{ app: Application }>("/api/cv/engine/applications", "PATCH", { slug: app.slug, ...body }); setApp(r.app); toast(msg); loadRecent(); }
+    catch (e) { setApp(before); fail(e); }
+  }
+  /** letter switch: not written yet -> write it now and put it on the link */
+  function letterSwitch(k: LetterType) {
+    if (!app) return;
+    if (!app.letters[k]) {
+      if (!app.include[k]) flip({ include: { ...app.include, [k]: true } }, { action: "include", [k]: true }, "It will be on your link");
+      close(); setLtype(k); go("letter"); // the letter screen writes it automatically
+      return;
+    }
+    const on = !app.include[k];
+    flip({ include: { ...app.include, [k]: on } }, { action: "include", [k]: on }, on ? "Added to your private link" : "Removed from your private link");
+  }
   async function makeLetter(type: LetterType, lang: "English" | "Dutch" = "English") {
     if (!app) return;
     setBusy(["Planning the letter from your graph", `AI writes it${lang === "Dutch" ? " in Dutch" : ""}`, "Checking every claim"]);
@@ -405,8 +424,15 @@ export default function CvStudio() {
       </div><div className="c-b">
       <div className="xs muted" style={{ margin: "0 4px 8px" }}>Tap any line to see why it&apos;s there. <span style={{ color: "#a28bff" }}>Underlined</span> = reworded by AI.</div>
       <div className="paper">
-        <div className="pn">{t.cv.name.toUpperCase()}</div>
-        <div className="pt tap" onClick={() => openSheet(<EditText title="Title line" value={t.title} onSave={(v) => { close(); patch({ action: "line", id: "title", text: v }, "Title updated"); }} />)}>{t.title}</div>
+        <div className="phead">
+          {/* same photo as /cv, the recruiter page and the PDF */}
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/hari.jpg" alt={t.cv.name} />
+          <div style={{ minWidth: 0 }}>
+            <div className="pn">{t.cv.name.toUpperCase()}</div>
+            <div className="pt tap" onClick={() => openSheet(<EditText title="Title line" value={t.title} onSave={(v) => { close(); patch({ action: "line", id: "title", text: v }, "Title updated"); }} />)}>{t.title}</div>
+          </div>
+        </div>
         <div className="ps">Summary</div>
         <div className={`tap ${t.summarySource === "ai" ? "ai-line" : ""}`} onClick={() => openSheet(<EditText title="Summary" value={t.summary} note={t.summarySource === "ai" ? "Written by AI from your career facts, then checked by code." : t.summaryRejected ? `The AI version was rejected (${t.summaryRejected}), so this is the engine's draft.` : "The engine's draft from your career facts."} onSave={(v) => { close(); patch({ action: "line", id: "summary", text: v }, "Summary updated"); }} />)}>{t.summary}</div>
         <div className="ps">Experience</div>
@@ -466,7 +492,7 @@ export default function CvStudio() {
     const inc = app.include[ltype];
     return <div className="cols c-doc"><div className="c-a">
       <div className="card row" style={{ padding: "12px 14px" }}><div className="grow"><div className="small" style={{ fontWeight: 600 }}>{inc ? "🔒 On your private link" : "Not on your private link"}</div><div className="xs muted">Recruiter-only. Never on /cv or your portfolio.</div></div>
-        <button className={`tgl ${inc ? "on" : ""}`} onClick={() => patch({ action: "include", [ltype]: !inc }, !inc ? "Added to your private link" : "Removed from your private link")} /></div>
+        <button className={`tgl ${inc ? "on" : ""}`} aria-label="Letter on the link" onClick={() => flip({ include: { ...app.include, [ltype]: !inc } }, { action: "include", [ltype]: !inc }, !inc ? "Added to your private link" : "Removed from your private link")} /></div>
       <div className="chips" style={{ marginBottom: 10 }}>
         <button className={`chip ${ltype === "cover" ? "on" : ""}`} onClick={() => setLtype("cover")}>✉️ Cover letter</button>
         <button className={`chip ${ltype === "motivation" ? "on" : ""}`} onClick={() => setLtype("motivation")}>📝 Motivation letter</button>
@@ -504,9 +530,9 @@ export default function CvStudio() {
       <div className="xs muted" style={{ margin: "0 2px 10px" }}>The short code at the end keeps every link unique and unguessable.</div>
       <div className="list">
         <div className="li"><div className="grow"><div className="small" style={{ fontWeight: 600 }}>📄 Tailored CV</div><div className="xs muted">Always included</div></div><span className="badge b-ok">✓</span></div>
-        {(["cover", "motivation"] as const).map((k) => <div key={k} className="li"><div className="grow"><div className="small" style={{ fontWeight: 600 }}>{k === "cover" ? "✉️ Cover letter" : "📝 Motivation letter"}</div><div className="xs muted">{app.letters[k] ? (k === "cover" ? "1 page · 250–350 words" : "1 page · 350–500 words") : "Not written yet: open it from the CV screen"}</div></div>
-          <button className={`tgl ${app.include[k] ? "on" : ""}`} disabled={!app.letters[k]} onClick={() => patch({ action: "include", [k]: !app.include[k] })} /></div>)}
-        <div className="li"><div className="grow"><div className="small" style={{ fontWeight: 600 }}>Link active</div><div className="xs muted">Off = “not found” for the recruiter</div></div><button className={`tgl ${app.active ? "on" : ""}`} onClick={() => patch({ action: "active", value: !app.active })} /></div>
+        {(["cover", "motivation"] as const).map((k) => <div key={k} className="li"><div className="grow"><div className="small" style={{ fontWeight: 600 }}>{k === "cover" ? "✉️ Cover letter" : "📝 Motivation letter"}</div><div className="xs muted">{app.letters[k] ? (k === "cover" ? "1 page · 250–350 words" : "1 page · 350–500 words") : "Not written yet: switch on to write it now"}</div></div>
+          <button className={`tgl ${app.include[k] && app.letters[k] ? "on" : ""}`} aria-label={`${k} letter on the link`} onClick={() => letterSwitch(k)} /></div>)}
+        <div className="li"><div className="grow"><div className="small" style={{ fontWeight: 600 }}>Link active</div><div className="xs muted">Off = “not found” for the recruiter</div></div><button className={`tgl ${app.active ? "on" : ""}`} aria-label="Link active" onClick={() => flip({ active: !app.active }, { action: "active", value: !app.active }, app.active ? "Link off: the recruiter now sees “not found”" : "Link is on again")} /></div>
         <div className="li"><div className="grow"><div className="small" style={{ fontWeight: 600 }}>Expires</div><div className="xs muted">{days === null ? "Never" : `In ${days} days`} · 👁 {app.views} views</div></div>
           <select className="in" style={{ width: "auto", padding: "6px 10px" }} value="" onChange={(e) => patch({ action: "expires", days: e.target.value === "never" ? null : Number(e.target.value) }, "Expiry updated")}><option value="" disabled>Change</option><option value="30">30 days</option><option value="60">60 days</option><option value="90">90 days</option><option value="never">Never</option></select></div>
         <div className="li"><div className="grow"><div className="small" style={{ fontWeight: 600 }}>Status</div></div>
