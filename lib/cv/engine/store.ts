@@ -105,6 +105,11 @@ export async function renameApp(oldSlug: string, app: Application) {
   if (useSb()) { await sb(`cv_applications?slug=eq.${encodeURIComponent(oldSlug)}`, { method: "DELETE" }); return; }
   const db = await readDb(); db.apps = db.apps.filter((a) => a.slug !== oldSlug); await writeDb(db);
 }
+/** remove one application for good (its private link then answers "not found") */
+export async function deleteApp(slug: string) {
+  if (useSb()) { await sb(`cv_applications?slug=eq.${encodeURIComponent(slug)}`, { method: "DELETE" }); return; }
+  const db = await readDb(); db.apps = db.apps.filter((a) => a.slug !== slug); await writeDb(db);
+}
 export async function countView(slug: string) {
   try {
     if (useSb()) { await sb("rpc/cv_app_view", { method: "POST", body: JSON.stringify({ p_slug: slug }) }); return; }

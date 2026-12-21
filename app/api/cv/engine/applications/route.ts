@@ -8,7 +8,7 @@
 import { NextResponse } from "next/server";
 import { isAuthed } from "@/lib/cv/auth";
 import { publishCv } from "@/lib/cv/store";
-import { getApp, listApps, makeSlug, renameApp, saveApp, type Application } from "@/lib/cv/engine/store";
+import { deleteApp, getApp, listApps, makeSlug, renameApp, saveApp, type Application } from "@/lib/cv/engine/store";
 import { bad, deny, readJson, syncCv } from "@/lib/cv/engine/api";
 
 export const runtime = "nodejs";
@@ -32,6 +32,23 @@ export async function GET(req: Request) {
     return NextResponse.json({ apps });
   } catch (e) {
     console.error("[engine] applications failed:", e);
+    return bad("storage", 500);
+  }
+}
+
+// DELETE { slug }: removes the application, its tailored CV and letters. The private link stops working.
+// Your public /cv is not touched (even if this CV was published there), and remembered answers stay.
+export async function DELETE(req: Request) {
+  if (!isAuthed()) return deny();
+  const b = await readJson(req);
+  const slug = String(b?.slug ?? "");
+  if (!slug) return bad();
+  try {
+    if (!(await getApp(slug))) return bad("not_found", 404);
+    await deleteApp(slug);
+    return NextResponse.json({ ok: true });
+  } catch (e) {
+    console.error("[engine] delete failed:", e);
     return bad("storage", 500);
   }
 }

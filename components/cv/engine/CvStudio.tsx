@@ -192,6 +192,17 @@ export default function CvStudio() {
   async function loadMem() { try { setMem(await api<{ facts: Fact[]; terms: LearnedTerm[] }>("/api/cv/engine/memory")); } catch { /* ignore */ } }
   useEffect(() => { if (tab === "skills" && !mem) loadMem(); }, [tab]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  function askDelete(slug: string, name: string) {
+    openSheet(<Confirm title="Delete this application?" text={`“${name}”: the tailored CV, its letters and its private link are removed. A recruiter who opens the link sees “not found”. Your public /cv and your remembered answers stay as they are.`} ok="Delete" danger onOk={async () => {
+      close();
+      try {
+        await api("/api/cv/engine/applications", "DELETE", { slug });
+        setRecent((r) => r.filter((x) => x.slug !== slug));
+        if (app?.slug === slug) { setApp(null); setFit(null); go("paste"); }
+        toast("Application deleted");
+      } catch (e) { fail(e); }
+    }} onCancel={close} />);
+  }
   async function openApp(slug: string) {
     try {
       const r = await api<{ app: Application }>(`/api/cv/engine/applications?slug=${encodeURIComponent(slug)}`);
@@ -250,10 +261,15 @@ export default function CvStudio() {
       </div>}
       </div><div className="c-b">
       {recent.length > 0 && <><div className="sec">Recent applications</div><div className="list">
-        {recent.slice(0, 6).map((a) => <button key={a.slug} className="li" onClick={() => openApp(a.slug)}>
-          <div className="grow"><div className="small" style={{ fontWeight: 600 }}>{a.title}{a.company ? ` · ${a.company}` : ""}</div>
-            <div className="xs muted">{new Date(a.created_at).toLocaleDateString()} · {a.status}{a.views ? ` · 👁 ${a.views}` : ""}{a.active ? "" : " · link off"}</div></div>
-          <b style={{ color: col(a.score) }}>{a.score}</b></button>)}
+        {recent.slice(0, 8).map((a) => <div key={a.slug} className="li" style={{ display: "block" }}>
+          <button className="row" style={{ width: "100%", textAlign: "left" }} onClick={() => openApp(a.slug)}>
+            <div className="grow"><div className="small" style={{ fontWeight: 600 }}>{a.title}{a.company ? ` · ${a.company}` : ""}</div>
+              <div className="xs muted">{new Date(a.created_at).toLocaleDateString()} · {a.status}{a.views ? ` · 👁 ${a.views}` : ""}{a.active ? "" : " · link off"}</div></div>
+            <b style={{ color: col(a.score) }}>{a.score}</b></button>
+          <div className="row" style={{ marginTop: 10, gap: 8 }}>
+            <button className="btn sm grow" onClick={() => openApp(a.slug)}>Continue ›</button>
+            <button className="btn sm" style={{ color: "var(--bad)" }} onClick={() => askDelete(a.slug, `${a.title}${a.company ? ` · ${a.company}` : ""}`)}>🗑 Delete</button>
+          </div></div>)}
       </div></>}
       </div></div>
     </>;
@@ -442,6 +458,10 @@ export default function CvStudio() {
         </div> : null)}
         <div className="ps">Skills</div>
         {t.cv.skills.map((g) => <div key={g.label}><b>{g.label}:</b> {g.items.join(", ")}</div>)}
+        {t.cv.certs.length > 0 && <><div className="ps">Certifications</div>
+          {t.cv.certs.map((c, i) => <div key={i} style={{ marginBottom: 3 }}><b>{c.name}</b>{c.meta ? <span style={{ color: "#6a7690" }}> · {c.meta}</span> : null}</div>)}</>}
+        {t.cv.education.length > 0 && <><div className="ps">Education</div>
+          {t.cv.education.map((c, i) => <div key={i} style={{ marginBottom: 3 }}><b>{c.name}</b>{c.meta ? <span style={{ color: "#6a7690" }}> · {c.meta}</span> : null}</div>)}</>}
       </div>
       <button className="btn sm full" onClick={() => setDyn({ kind: "dropped" })}>See what was left out, and why ({dropped.length})</button>
       </div><div className="c-c">
@@ -696,9 +716,9 @@ function Busy({ steps }: { steps: string[] }) {
     {steps.map((s, k) => <div key={s} className="stg" style={{ opacity: k > i ? 0.45 : 1 }}>{k < i ? <span style={{ color: "var(--ok)", width: 26, textAlign: "center" }}>✓</span> : k === i ? <div className="d"><div className="spinner" /></div> : <span className="muted" style={{ width: 26, textAlign: "center" }}>{k + 1}</span>}<div className="small" style={{ fontWeight: 600 }}>{s}</div></div>)}
   </div>;
 }
-function Confirm({ title, text, ok, onOk, onCancel }: { title: string; text: string; ok: string; onOk: () => void; onCancel: () => void }) {
+function Confirm({ title, text, ok, onOk, onCancel, danger }: { title: string; text: string; ok: string; onOk: () => void; onCancel: () => void; danger?: boolean }) {
   return <><h3>{title}</h3><div className="small" style={{ color: "#c3cde2", marginBottom: 16 }}>{text}</div>
-    <button className="btn primary full" onClick={onOk}>{ok}</button><button className="btn full" style={{ marginTop: 10 }} onClick={onCancel}>Cancel</button></>;
+    <button className="btn primary full" style={danger ? { background: "rgba(255,107,125,.9)", borderColor: "rgba(255,255,255,.25)" } : undefined} onClick={onOk}>{ok}</button><button className="btn full" style={{ marginTop: 10 }} onClick={onCancel}>Cancel</button></>;
 }
 function EditText({ title, value, note, onSave }: { title: string; value: string; note?: string; onSave: (v: string) => void }) {
   const [v, setV] = useState(value);

@@ -1,0 +1,283 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>CV Studio · Daily jobs preview</title>
+<style>
+  :root { --ink:#eaf0fb; --muted:#8d99b3; --ok:#3ddc97; --warn:#ffb547; --bad:#ff6b7d; --rel:#8ea8ff; --hue:258;
+    --ai:linear-gradient(100deg,#8b5cff,#22d3ee); --sans:-apple-system,BlinkMacSystemFont,"SF Pro Text","Inter","Segoe UI",Roboto,sans-serif; }
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html,body { margin:0; background:#04060d; color:var(--ink); font-family:var(--sans); font-size:15px; line-height:1.45; -webkit-font-smoothing:antialiased; }
+  button { font:inherit; color:inherit; border:0; background:none; cursor:pointer; }
+  .wrap { min-height:100vh; display:flex; flex-direction:column; align-items:center; padding:18px 12px 40px; gap:14px; }
+  .switcher { display:flex; flex-wrap:wrap; gap:6px; justify-content:center; max-width:640px; }
+  .switcher button { padding:7px 12px; border-radius:100px; background:rgba(255,255,255,.07); border:.5px solid rgba(255,255,255,.15); font-size:13px; }
+  .switcher button.on { background:rgba(139,92,255,.3); border-color:rgba(190,170,255,.55); }
+  .note { font-size:12px; color:var(--muted); text-align:center; max-width:420px; }
+  .phone { position:relative; width:390px; max-width:100%; height:844px; border-radius:46px; overflow:hidden; background:#070a14; box-shadow:0 0 0 10px #12151f,0 30px 80px rgba(0,0,0,.6); }
+  .aurora { position:absolute; inset:0; pointer-events:none; overflow:hidden; }
+  .aurora i { position:absolute; border-radius:50%; filter:blur(60px); opacity:.42; }
+  .aurora i:nth-child(1){ width:340px;height:340px;top:-100px;left:-90px;background:hsla(258,90%,55%,.55); }
+  .aurora i:nth-child(2){ width:300px;height:300px;top:90px;right:-130px;background:hsla(328,90%,58%,.38); }
+  .aurora i:nth-child(3){ width:360px;height:360px;bottom:-150px;left:0;background:hsla(198,85%,50%,.28); }
+  .status { position:absolute; top:0; left:0; right:0; height:50px; display:flex; justify-content:space-between; align-items:center; padding:0 30px; font-weight:600; font-size:15px; z-index:60; }
+  .appbar { position:absolute; top:50px; left:0; right:0; z-index:40; padding:6px 16px 10px; background:rgba(14,16,28,.55); backdrop-filter:blur(30px) saturate(180%); -webkit-backdrop-filter:blur(30px) saturate(180%); border-bottom:.5px solid rgba(255,255,255,.09); display:grid; grid-template-columns:1fr auto 1fr; align-items:center; min-height:52px; }
+  .wmk { font-weight:800; font-size:12px; letter-spacing:.26em; color:#c9d3ea; } .wmk i { font-style:normal; color:hsl(258,90%,72%); margin:0 2px; }
+  .ttl { font-size:16px; font-weight:600; text-align:center; }
+  .back { color:hsl(258,90%,78%); font-size:16px; text-align:left; }
+  .rt { display:flex; justify-content:flex-end; gap:8px; align-items:center; }
+  .avatar { width:32px; height:32px; border-radius:50%; display:grid; place-items:center; font-weight:700; font-size:11.5px; background:conic-gradient(from 200deg,hsl(258,85%,55%),hsl(338,85%,60%),hsl(258,85%,55%)); }
+  .gear { width:32px; height:32px; border-radius:50%; display:grid; place-items:center; background:rgba(255,255,255,.08); font-size:15px; }
+  .scroll { position:absolute; left:0; right:0; top:104px; bottom:0; overflow-y:auto; padding:14px 16px 190px; scrollbar-width:none; }
+  .scroll::-webkit-scrollbar { display:none; }
+  .tabbar { position:absolute; left:14px; right:14px; bottom:14px; z-index:40; display:flex; padding:9px 6px; border-radius:32px; background:rgba(255,255,255,.07); border:.5px solid rgba(255,255,255,.18); backdrop-filter:blur(30px) saturate(200%); -webkit-backdrop-filter:blur(30px) saturate(200%); }
+  .tabbar button { flex:1; display:flex; flex-direction:column; align-items:center; gap:3px; font-size:10.5px; color:var(--muted); position:relative; }
+  .tabbar .ic { font-size:20px; height:24px; } .tabbar button.on { color:#fff; }
+  .tabbar button.on::before { content:""; position:absolute; inset:-4px 6px; border-radius:20px; background:rgba(255,255,255,.13); z-index:-1; }
+  .cta { position:absolute; left:0; right:0; bottom:76px; z-index:45; padding:12px 16px; display:flex; gap:10px; background:linear-gradient(180deg,rgba(7,9,18,0),rgba(7,9,18,.75) 45%); }
+  .cta.low { bottom:0; padding-bottom:30px; }
+  .btn { min-height:50px; border-radius:14px; padding:0 16px; font-weight:600; font-size:16px; display:inline-flex; align-items:center; justify-content:center; gap:8px; background:rgba(255,255,255,.09); border:.5px solid rgba(255,255,255,.16); }
+  .btn.primary { background:linear-gradient(100deg,rgba(139,92,255,.92),rgba(80,140,255,.9)); color:#fff; border-color:rgba(255,255,255,.28); }
+  .btn.ai { background:linear-gradient(100deg,rgba(139,92,255,.9),rgba(34,211,238,.85)); color:#fff; }
+  .btn.sm { min-height:36px; font-size:13.5px; border-radius:11px; padding:0 12px; }
+  .full { width:100%; } .grow { flex:1; min-width:0; }
+  .card,.list { background:rgba(255,255,255,.055); border:.5px solid rgba(255,255,255,.14); border-radius:22px; padding:16px; margin-bottom:12px; backdrop-filter:blur(26px); -webkit-backdrop-filter:blur(26px); }
+  .list { padding:0; overflow:hidden; }
+  .ai-card { border-radius:22px; padding:15px 16px; margin-bottom:12px; background:linear-gradient(135deg,rgba(139,92,255,.2),rgba(34,211,238,.09)); border:.5px solid rgba(190,170,255,.34); }
+  .pill { display:inline-flex; align-items:center; gap:4px; font-size:11px; font-weight:700; color:#fff; background:rgba(255,255,255,.16); border:.5px solid rgba(255,255,255,.25); border-radius:100px; padding:3px 9px; }
+  .sec { font-size:12px; font-weight:600; letter-spacing:.07em; text-transform:uppercase; color:rgba(235,240,255,.55); margin:18px 4px 8px; display:flex; justify-content:space-between; align-items:center; }
+  .sec span { text-transform:none; letter-spacing:0; font-weight:500; }
+  .muted { color:var(--muted); } .xs { font-size:12px; } .small { font-size:13.5px; }
+  .row { display:flex; align-items:center; gap:10px; }
+  .badge { display:inline-flex; align-items:center; gap:4px; font-size:11px; border-radius:100px; padding:3px 8px; font-weight:600; white-space:nowrap; }
+  .b-ok{color:var(--ok);background:rgba(61,220,151,.12)} .b-warn{color:var(--warn);background:rgba(255,181,71,.12)} .b-rel{color:var(--rel);background:rgba(142,168,255,.13)} .b-mut{color:var(--muted);background:rgba(255,255,255,.07)} .b-bad{color:var(--bad);background:rgba(255,107,125,.12)}
+  .li { display:flex; align-items:center; gap:12px; padding:13px 16px; width:100%; text-align:left; }
+  .li + .li { border-top:.5px solid rgba(120,140,190,.14); }
+  .tgl { width:51px; height:31px; border-radius:31px; background:rgba(255,255,255,.16); position:relative; flex:none; transition:.2s; }
+  .tgl::after { content:""; position:absolute; top:2px; left:2px; width:27px; height:27px; border-radius:50%; background:#fff; transition:.2s; }
+  .tgl.on { background:var(--ok); } .tgl.on::after { left:22px; }
+  .chips { display:flex; gap:8px; flex-wrap:wrap; }
+  .chip { border:.5px solid rgba(255,255,255,.14); background:rgba(255,255,255,.06); border-radius:100px; padding:7px 12px; font-size:13px; }
+  .chip.on { background:rgba(139,92,255,.25); border-color:rgba(190,170,255,.5); }
+  .alert { display:flex; gap:10px; padding:11px 14px; border-radius:18px; font-size:13px; margin-bottom:10px; }
+  .a-ok{background:rgba(61,220,151,.08);border:.5px solid rgba(61,220,151,.32)} .a-warn{background:rgba(255,181,71,.09);border:.5px solid rgba(255,181,71,.32)}
+  /* job cards */
+  .job { background:rgba(255,255,255,.06); border:.5px solid rgba(255,255,255,.14); border-radius:20px; padding:14px; margin-bottom:10px; }
+  .job.new { border-color:rgba(61,220,151,.4); }
+  .job .top { display:flex; gap:12px; }
+  .sc { width:50px; height:50px; flex:none; position:relative; }
+  .sc svg { transform:rotate(-90deg); }
+  .sc b { position:absolute; inset:0; display:grid; place-items:center; font-size:16px; }
+  .job h4 { margin:0; font-size:15px; line-height:1.3; }
+  .job .co { font-size:13px; color:#c3cde2; margin-top:2px; }
+  .job .meta { display:flex; flex-wrap:wrap; gap:5px; margin-top:8px; }
+  .job .why { font-size:12.5px; color:#d7d0f5; margin:10px 0 0; }
+  .job .acts { display:flex; gap:8px; margin-top:12px; }
+  .seg { display:flex; background:rgba(255,255,255,.06); border-radius:12px; padding:3px; }
+  .seg button { flex:1; padding:7px 0; border-radius:9px; font-size:13px; color:var(--muted); }
+  .seg button.on { background:rgba(255,255,255,.14); color:#fff; }
+  .slider { width:100%; accent-color:#8b5cff; }
+  /* lock screen */
+  .lock { position:absolute; inset:0; background:radial-gradient(120% 80% at 30% 10%,#3b2a7a 0,#141a36 45%,#05070f 100%); }
+  .lock .clock { text-align:center; margin-top:110px; } .lock .clock .d { font-size:18px; font-weight:600; opacity:.85; } .lock .clock .t { font-size:92px; font-weight:700; letter-spacing:-2px; line-height:1; margin-top:4px; }
+  .notif { margin:12px 12px 0; padding:12px 14px; border-radius:22px; background:rgba(40,44,66,.62); backdrop-filter:blur(30px); -webkit-backdrop-filter:blur(30px); display:flex; gap:11px; }
+  .notif .ico { width:38px; height:38px; border-radius:9px; flex:none; display:grid; place-items:center; font-weight:800; font-size:13px; background:conic-gradient(from 200deg,hsl(258,85%,55%),hsl(338,85%,60%),hsl(258,85%,55%)); }
+  .notif .h { display:flex; justify-content:space-between; font-size:13px; } .notif .h b { font-weight:600; } .notif .h span { opacity:.6; }
+  .notif .m { font-size:14px; margin-top:2px; }
+  .homeicon { position:absolute; bottom:120px; left:50%; transform:translateX(-50%); text-align:center; font-size:12px; }
+  .homeicon .i { width:64px; height:64px; border-radius:15px; display:grid; place-items:center; font-weight:800; font-size:22px; background:conic-gradient(from 200deg,hsl(258,85%,55%),hsl(338,85%,60%),hsl(258,85%,55%)); position:relative; margin:0 auto 6px; }
+  .homeicon .i em { position:absolute; top:-7px; right:-7px; background:#ff3b30; border-radius:12px; min-width:24px; height:24px; font-style:normal; font-size:14px; display:grid; place-items:center; padding:0 6px; }
+  .screen { display:none; } .screen.show { display:block; }
+  .offbanner { text-align:center; padding:40px 20px; }
+  .hide { display:none !important; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="switcher" id="sw">
+    <button data-s="lock" class="on">1 · Notification</button>
+    <button data-s="today">2 · Today</button>
+    <button data-s="fit">3 · Tap a job</button>
+    <button data-s="quick">4 · Quick score</button>
+    <button data-s="settings">5 · Job search settings</button>
+    <button data-s="companies">6 · Companies found</button>
+    <button data-s="off">7 · Switched off</button>
+  </div>
+  <div class="note">Preview with sample jobs (not real postings). Tap the screens: switches, chips and "Not interested" work.</div>
+
+  <div class="phone">
+    <div class="aurora"><i></i><i></i><i></i></div>
+    <div class="status"><span>07:31</span><span>▮▮▮ 92%</span></div>
+
+    <!-- 1 lock screen -->
+    <div class="screen show" id="s-lock">
+      <div class="lock">
+        <div class="clock"><div class="d">Tuesday 22 December</div><div class="t">7:31</div></div>
+        <div style="margin-top:46px">
+          <div class="notif"><div class="ico">HS</div><div class="grow"><div class="h"><b>CV Studio</b><span>now</span></div>
+            <div class="m"><b>🎯 4 new jobs at 80+ today</b><br>Best: Senior Data Engineer · Adyen (91). Tap to see all.</div></div></div>
+          <div class="notif"><div class="ico">HS</div><div class="grow"><div class="h"><b>CV Studio</b><span>yesterday 14:12</span></div>
+            <div class="m"><b>⚡ 93 · Azure Data Engineer</b><br>Booking.com · Amsterdam · posted 1 hour ago</div></div></div>
+        </div>
+        <div class="homeicon"><div class="i">HS<em>4</em></div>CV Studio</div>
+      </div>
+    </div>
+
+    <!-- app chrome for the other screens -->
+    <div id="app" class="hide">
+      <header class="appbar">
+        <span id="left"><span class="wmk">HARI<i>·</i>CV</span></span>
+        <span class="ttl" id="title">Tailor</span>
+        <span class="rt"><button class="gear" data-go="settings" title="Job search settings">🔔</button><span class="avatar">HS</span></span>
+      </header>
+      <main class="scroll" id="scroll">
+
+        <!-- 2 today -->
+        <div class="screen" id="s-today">
+          <div class="sec">Today · 22 Dec <span>4 at 80+ · 41 checked</span></div>
+          <div id="jobs"></div>
+          <button class="btn sm full" id="moreBtn" style="margin-bottom:6px">Show 6 more (70–79)</button>
+          <div class="sec">Or paste any job</div>
+          <div class="card small muted" style="min-height:90px">Paste the job description here…</div>
+          <div class="row"><button class="btn sm grow">📋 Paste</button><button class="btn sm grow">📷 Camera</button><button class="btn sm grow">🖼 Screenshots</button></div>
+        </div>
+
+        <!-- 3 fit (from a feed job) -->
+        <div class="screen" id="s-fit">
+          <div class="alert a-ok">✓<div>Already scored this morning from the <b>full job text</b> on Adyen's careers page. No extra cost.</div></div>
+          <div class="card"><div class="row" style="gap:16px">
+            <div class="sc" style="width:96px;height:96px"><svg width="96" height="96"><circle cx="48" cy="48" r="40" stroke="rgba(255,255,255,.08)" stroke-width="9" fill="none"/><circle cx="48" cy="48" r="40" stroke="#3ddc97" stroke-width="9" fill="none" stroke-linecap="round" stroke-dasharray="251" stroke-dashoffset="23"/></svg><b style="font-size:30px">91</b></div>
+            <div class="grow"><div style="font-size:19px;font-weight:700;color:#3ddc97">Strong fit: apply</div><div class="small muted">Senior Data Engineer · Adyen</div>
+              <div class="row" style="flex-wrap:wrap;gap:5px;margin-top:6px"><span class="badge b-mut">Data engineering · senior</span><span class="badge b-mut">🇳🇱 Amsterdam · hybrid</span></div></div></div></div>
+          <div class="ai-card"><span class="pill">✨ Verdict</span><div class="small" style="margin-top:6px;color:#e2dcfa">You match 11 of 12 requirements, including every must-have. Strongest proof: PySpark, Databricks, Kafka. Missing: dbt (nice to have).</div></div>
+          <div class="list">
+            <div class="li"><div class="grow"><b class="small">PySpark</b> <span class="xs muted">must</span><div class="xs muted">used in 3 roles · 4.1 yrs</div></div><span class="badge b-ok">✓ strong</span></div>
+            <div class="li"><div class="grow"><b class="small">Kafka</b> <span class="xs muted">must</span><div class="xs muted">used in 2 roles · current</div></div><span class="badge b-ok">✓ strong</span></div>
+            <div class="li"><div class="grow"><b class="small">dbt</b> <span class="xs muted">nice</span><div class="xs muted">not in your career graph</div></div><span class="badge b-bad">missing</span></div>
+          </div>
+          <div class="row"><button class="btn sm grow">↗ Open original posting</button><button class="btn sm grow">🙅 Not interested</button></div>
+        </div>
+
+        <!-- 4 quick score -->
+        <div class="screen" id="s-quick">
+          <div class="alert a-warn">ℹ︎<div>Only a <b>short snippet</b> of this job was available (from the job aggregator), so <b>84</b> is a quick score. Open the job and add the full text for the real check.</div></div>
+          <div class="job"><div class="top"><div class="sc" data-s="84"></div><div class="grow"><h4>Data Engineer, Azure</h4><div class="co">Kingfisher Analytics · London 🇬🇧</div>
+            <div class="meta"><span class="badge b-warn">quick score</span><span class="badge b-warn">visa needed?</span><span class="badge b-mut">posted 5h ago</span></div></div></div>
+            <div class="why">“…Azure Data Factory, Databricks and Python… you must have the right to work in the UK…”</div></div>
+          <button class="btn full" style="margin-bottom:10px">↗ Open the job in Safari</button>
+          <div class="row"><button class="btn sm grow">📋 Paste full text</button><button class="btn sm grow">🖼 Screenshots</button></div>
+          <div class="xs muted" style="margin:12px 4px">Tip: after the full check, this card in Today updates to the real score.</div>
+        </div>
+
+        <!-- 5 settings -->
+        <div class="screen" id="s-settings">
+          <div class="card row"><div class="grow"><div style="font-weight:700">Job search mode</div><div class="xs muted" id="modeTxt">On · runs every morning at 07:30 and checks every 3 hours for 90+ jobs</div></div><button class="tgl on" id="mode"></button></div>
+          <div id="modeOn">
+            <div class="list">
+              <div class="li"><div class="grow"><div class="small" style="font-weight:600">Pause for a while</div><div class="xs muted">Switches itself back on</div></div></div>
+              <div style="padding:0 16px 14px"><div class="chips"><button class="chip">1 week</button><button class="chip">2 weeks</button><button class="chip">1 month</button></div></div>
+            </div>
+            <div class="sec">Notifications</div>
+            <div class="list">
+              <div class="li"><div class="grow"><div class="small" style="font-weight:600">Morning summary</div><div class="xs muted">07:30 · jobs at 80+</div></div><button class="tgl on" data-t></button></div>
+              <div class="li"><div class="grow"><div class="small" style="font-weight:600">Instant alert</div><div class="xs muted">During the day, only for 90+</div></div><button class="tgl on" data-t></button></div>
+              <div class="li"><div class="grow"><div class="small" style="font-weight:600">Badge on the app icon</div><div class="xs muted">Number of new jobs at 80+</div></div><button class="tgl on" data-t></button></div>
+            </div>
+            <div class="sec">Scores</div>
+            <div class="card">
+              <div class="row small"><span class="grow">Show in Today from</span><b id="v1">80</b></div><input class="slider" type="range" min="60" max="95" value="80" id="r1">
+              <div class="row small" style="margin-top:10px"><span class="grow">Instant alert from</span><b id="v2">90</b></div><input class="slider" type="range" min="80" max="100" value="90" id="r2">
+            </div>
+            <div class="sec">Regions</div>
+            <div class="card"><div class="chips"><button class="chip on">🇳🇱 Netherlands</button><button class="chip on">🇮🇳 India</button><button class="chip on">🇬🇧 UK</button><button class="chip on">🇺🇸 US</button><button class="chip on">🌍 Remote</button></div>
+              <div class="xs muted" style="margin-top:10px">UK and US jobs that ask for the right to work there get a “visa needed?” label. They aren't hidden.</div></div>
+            <div class="sec">Roles it searches for <span>from your CV</span></div>
+            <div class="card"><div class="chips"><button class="chip on">Data Engineer</button><button class="chip on">Azure Data Engineer</button><button class="chip on">Senior Data Engineer</button><button class="chip on">BI Engineer</button><button class="chip on">Data Platform Engineer</button><button class="chip">＋ Add</button></div>
+              <div class="xs muted" style="margin-top:10px">Built from your titles and strongest skills. Tap one to turn it off.</div></div>
+            <button class="btn full" data-go="companies" style="margin-top:4px">🏢 Companies the engine found · 37</button>
+          </div>
+        </div>
+
+        <!-- 6 companies -->
+        <div class="screen" id="s-companies">
+          <div class="ai-card small" style="color:#e2dcfa">Found by the engine from today's job search. Companies with their own careers feed give the <b>full job text</b>, so their scores are exact. You never have to add one by hand.</div>
+          <div class="list" id="cos"></div>
+        </div>
+
+        <!-- 7 off -->
+        <div class="screen" id="s-off">
+          <div class="offbanner">
+            <div style="font-size:40px">🌙</div>
+            <div style="font-weight:700;font-size:18px;margin-top:10px">Job search is off</div>
+            <div class="small muted" style="margin-top:8px">The schedule is removed, so nothing runs at all: no searches, no notifications, no cost. Your settings and companies are kept for when you switch it back on.</div>
+            <button class="btn primary full" style="margin-top:20px" data-go="settings">Switch on</button>
+          </div>
+          <div class="sec">Or paste any job</div>
+          <div class="card small muted" style="min-height:90px">Paste the job description here…</div>
+        </div>
+      </main>
+      <div class="cta" id="cta"></div>
+      <nav class="tabbar" id="tabbar"><button class="on"><span class="ic">✨</span>Tailor</button><button><span class="ic">🧠</span>My skills</button><button><span class="ic">💡</span>Insights</button><button><span class="ic">📄</span>My CV</button></nav>
+    </div>
+  </div>
+</div>
+
+<script>
+const JOBS = [
+  { s:91, t:"Senior Data Engineer", c:"Adyen", l:"Amsterdam 🇳🇱 · hybrid", age:"2h ago", src:"full", tags:[], why:"Matches 11 of 12. Must-haves PySpark, Kafka and Databricks all strong.", n:true },
+  { s:88, t:"Azure Data Engineer", c:"ABN AMRO", l:"Amsterdam 🇳🇱", age:"today", src:"full", tags:["dutch"], why:"Azure, ADF and SQL strong. Posting is in Dutch but doesn't ask for it.", n:true },
+  { s:86, t:"Lead Data Engineer", c:"Freshworks", l:"Chennai 🇮🇳 · hybrid", age:"5h ago", src:"full", tags:[], why:"Lead role: your mentoring and architecture lines count. Missing: Airflow.", n:true },
+  { s:84, t:"Data Engineer, Azure", c:"Kingfisher Analytics", l:"London 🇬🇧", age:"5h ago", src:"quick", tags:["visa"], why:"From a short snippet only. Open it for the full check.", n:true, go:"quick" },
+];
+const MORE = [
+  { s:78, t:"Analytics Engineer", c:"Mollie", l:"Amsterdam 🇳🇱", age:"1d", src:"full", tags:[], why:"Strong SQL; dbt and Looker missing." },
+  { s:75, t:"Senior Data Engineer", c:"Stripe", l:"Remote 🌍", age:"1d", src:"full", tags:["visa"], why:"Scala and Airflow are must-haves." },
+];
+const COS = [
+  ["Adyen","Greenhouse feed · full text",3,91],["ABN AMRO","Careers feed · full text",2,88],["Freshworks","Lever feed · full text",4,86],
+  ["Booking.com","Greenhouse feed · full text",2,82],["Mollie","Recruitee feed · full text",1,78],["Kingfisher Analytics","Aggregator only · snippets",1,84],["Stripe","Greenhouse feed · full text",5,75]];
+
+function ring(s, size=50){ const r=size/2-5, C=2*Math.PI*r, col=s>=80?"#3ddc97":s>=65?"#ffb547":"#ff6b7d";
+  return `<svg width="${size}" height="${size}"><circle cx="${size/2}" cy="${size/2}" r="${r}" stroke="rgba(255,255,255,.08)" stroke-width="5" fill="none"/><circle cx="${size/2}" cy="${size/2}" r="${r}" stroke="${col}" stroke-width="5" fill="none" stroke-linecap="round" stroke-dasharray="${C}" stroke-dashoffset="${C*(1-s/100)}"/></svg><b>${s}</b>`; }
+function card(j,i){ const tags=[ j.src==="full"?'<span class="badge b-ok">full text</span>':'<span class="badge b-warn">quick score</span>',
+    ...(j.tags.includes("visa")?['<span class="badge b-warn">visa needed?</span>']:[]), ...(j.tags.includes("dutch")?['<span class="badge b-rel">Dutch posting</span>']:[]),
+    `<span class="badge b-mut">${j.age}</span>`, ...(j.n?['<span class="badge b-ok">new</span>']:[]) ].join("");
+  return `<div class="job ${j.n?"new":""}" data-i="${i}"><div class="top"><div class="sc">${ring(j.s)}</div><div class="grow"><h4>${j.t}</h4><div class="co">${j.c} · ${j.l}</div><div class="meta">${tags}</div></div></div>
+    <div class="why">✨ ${j.why}</div><div class="acts"><button class="btn sm primary grow" data-go="${j.go||"fit"}">Check & tailor</button><button class="btn sm" data-x>Not interested</button><button class="btn sm" title="Not this company" data-x>🏢✕</button></div></div>`; }
+function renderJobs(list){ document.getElementById("jobs").innerHTML = list.map(card).join(""); }
+renderJobs(JOBS);
+document.getElementById("moreBtn").onclick = (e) => { renderJobs([...JOBS, ...MORE]); e.target.remove(); };
+document.getElementById("cos").innerHTML = COS.map(([n,f,m,b]) => `<div class="li"><div class="grow"><div class="small" style="font-weight:600">${n}</div><div class="xs muted">${f} · ${m} matching job${m>1?"s":""} · best ${b}</div></div><button class="tgl on" data-t title="Watch this company"></button></div>`).join("");
+
+const TITLES = { today:"Tailor", fit:"Your fit", quick:"Quick score", settings:"Job search", companies:"Companies found", off:"Tailor" };
+function show(s){
+  document.querySelectorAll("#sw button").forEach(b => b.classList.toggle("on", b.dataset.s===s));
+  document.getElementById("s-lock").classList.toggle("show", s==="lock");
+  document.getElementById("app").classList.toggle("hide", s==="lock");
+  document.querySelectorAll("#app .screen").forEach(x => x.classList.toggle("show", x.id==="s-"+s));
+  document.getElementById("title").textContent = TITLES[s] || "";
+  const flow = ["fit","quick","settings","companies"].includes(s);
+  document.getElementById("left").innerHTML = flow ? `<button class="back" data-go="${s==="companies"?"settings":"today"}">‹ Back</button>` : `<span class="wmk">HARI<i>·</i>CV</span>`;
+  document.getElementById("tabbar").classList.toggle("hide", flow);
+  const cta = document.getElementById("cta");
+  cta.className = "cta" + (flow ? " low" : "");
+  cta.innerHTML = s==="today" ? `<button class="btn primary full">✨ Check my fit</button>` : s==="fit" ? `<button class="btn primary full">✨ Generate tailored CV</button>` : "";
+  document.getElementById("scroll").scrollTop = 0;
+}
+document.addEventListener("click", (e) => {
+  const sw = e.target.closest("#sw button"); if (sw) return show(sw.dataset.s);
+  if (e.target.closest(".notif") || e.target.closest(".homeicon")) return show("today");
+  const go = e.target.closest("[data-go]"); if (go) return show(go.dataset.go);
+  const x = e.target.closest("[data-x]"); if (x) { const j = x.closest(".job"); j.style.transition=".25s"; j.style.opacity="0"; setTimeout(()=>j.remove(),250); return; }
+  const t = e.target.closest("[data-t]"); if (t) return t.classList.toggle("on");
+  const ch = e.target.closest(".chip"); if (ch && !ch.textContent.includes("＋")) return ch.classList.toggle("on");
+  if (e.target.id === "mode") { const on = e.target.classList.toggle("on");
+    document.getElementById("modeOn").style.display = on ? "" : "none";
+    document.getElementById("modeTxt").textContent = on ? "On · runs every morning at 07:30 and checks every 3 hours for 90+ jobs" : "Off · the schedule is removed. Nothing runs, nothing is sent, no cost.";
+  }
+});
+for (const [r,v] of [["r1","v1"],["r2","v2"]]) document.getElementById(r).oninput = (e) => document.getElementById(v).textContent = e.target.value;
+</script>
+</body>
+</html>
