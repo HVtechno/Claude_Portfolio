@@ -52,6 +52,10 @@ export default function CvStudio() {
   const [remember, setRemember] = useState(true);
   const [sessionFacts, setSessionFacts] = useState<Fact[]>([]);
   const [mem, setMem] = useState<{ facts: Fact[]; terms: LearnedTerm[] } | null>(null);
+  const [shots, setShots] = useState<string[]>([]); // screenshots / camera photos (phone only), never stored
+  const [camOpen, setCamOpen] = useState(false);
+  const [lastRead, setLastRead] = useState<string>("");
+  const pickRef = useRef<HTMLInputElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
   const toastT = useRef<number>();
 
@@ -67,12 +71,36 @@ export default function CvStudio() {
   useEffect(() => { if ((tab === "skills" || tab === "insights") && !graph) loadGraph(); }, [tab]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // ---------------- actions ----------------
+  async function addFiles(files: FileList | null) {
+    if (!files?.length) return;
+    const room = MAX_SHOTS - shots.length;
+    if (room <= 0) return toast(`Up to ${MAX_SHOTS} images per job`);
+    const list = [...files].slice(0, room);
+    try {
+      const out = await Promise.all(list.map((f) => shrink(f)));
+      setShots((s) => [...s, ...out].slice(0, MAX_SHOTS)); setLastRead("");
+      if (files.length > room) toast(`Only the first ${room} were added (max ${MAX_SHOTS})`);
+    } catch { toast("Couldn't open one of the images"); }
+  }
+  async function readShots(strong = false) {
+    if (!shots.length) return;
+    setBusy(["Reading your images", "Joining the parts in order", "Removing LinkedIn's buttons and menus"]);
+    try {
+      const r = await api<{ text: string; notes: string[]; model: string }>("/api/cv/engine/read-images", "POST", { images: shots, strong });
+      setBusy(null); setJd(r.text); setLastRead(r.model);
+      toast(r.notes.length ? `Read, but check: ${r.notes[0]}` : "Job text added. Give it a quick look");
+    } catch (e) {
+      setBusy(null);
+      const m = (e as Error).message;
+      toast(m === "nothing_read" ? "Couldn't read any job text in these images" : m === "ai_off" ? "Reading images needs OpenAI, which is off" : `Reading failed: ${m}`);
+    }
+  }
   async function checkFit() {
     if (jd.trim().length < 40) return toast("Paste a bit more of the job first");
     setBusy(["Reading the job", "Matching it to your career graph", "Scoring your fit"]);
     try {
       const r = await api<Fit & { learnedNow?: string[] }>("/api/cv/engine/fit", "POST", { jd });
-      setFit(r); setApp(null); setBusy(null); go("fit"); setGraph(null); setGapsData(null); setGapAns({}); setSessionFacts([]); setMem(null);
+      setFit(r); setApp(null); setBusy(null); go("fit"); setGraph(null); setGapsData(null); setGapAns({}); setSessionFacts([]); setMem(null); setShots([]); setLastRead("");
       if (r.learnedNow?.length) toast(`🧠 Learned ${r.learnedNow.length} new word${r.learnedNow.length > 1 ? "s" : ""}: ${r.learnedNow.slice(0, 2).join(", ")}${r.learnedNow.length > 2 ? "…" : ""}`);
     } catch (e) { fail(e); }
   }
@@ -162,7 +190,9 @@ export default function CvStudio() {
   const step = { paste: 0, fit: 1, gaps: 1, review: 1, cv: 2, letter: 2 }[screen];
   let cta: ReactNode = null;
   if (tab === "tailor") {
-    if (screen === "paste") cta = <button className="btn primary full" onClick={checkFit}>✨ Check my fit</button>;
+    if (screen === "paste") cta = shots.length && !lastRead
+      ? <button className="btn ai full" onClick={() => readShots()}>✨ Read the job text · {shots.length} image{shots.length > 1 ? "s" : ""}</button>
+      : <button className="btn primary full" onClick={checkFit}>✨ Check my fit</button>;
     if (screen === "fit" && fit) cta = fit.match.verdict === "skip"
       ? <><button className="btn grow" onClick={() => go("paste")}>Try another job</button><button className="btn grow" onClick={() => openSheet(<Confirm title="Generate anyway?" text="You'll get an honest, low-match CV: it only re-orders and re-emphasises what's true. Nothing missing is added." ok="Generate low-match CV" onOk={() => { close(); generate(true); }} onCancel={close} />)}>Generate anyway</button></>
       : <button className="btn primary full" onClick={() => generate()}>✨ Generate tailored CV</button>;
@@ -182,8 +212,23 @@ export default function CvStudio() {
       <textarea className="in jd" value={jd} onChange={(e) => setJd(e.target.value)} placeholder="Paste the job description here…" />
       <div className="row" style={{ margin: "10px 0 4px" }}>
         <button className="btn sm grow" onClick={() => navigator.clipboard.readText().then((t) => t && setJd(t), () => toast("Long-press the box and choose Paste"))}>📋 Paste</button>
-        <button className="btn sm grow" onClick={() => setJd("")}>Clear</button>
+        <button className="btn sm grow" onClick={() => { setJd(""); setShots([]); setLastRead(""); }}>Clear</button>
       </div>
+      <div className="row phone-only" style={{ margin: "8px 0 4px" }}>
+        <button className="btn sm grow" onClick={() => (shots.length >= MAX_SHOTS ? toast(`Up to ${MAX_SHOTS} images per job`) : setCamOpen(true))}>📷 Camera</button>
+        <button className="btn sm grow" onClick={() => pickRef.current?.click()}>🖼 Screenshots</button>
+        <input ref={pickRef} type="file" accept="image/*" multiple hidden onChange={(e) => { addFiles(e.target.files); e.target.value = ""; }} />
+      </div>
+      {shots.length > 0 && <div className="card phone-only" style={{ display: "block", padding: 12, marginTop: 8 }}>
+        <div className="shots">{shots.map((src, i) => <div key={i} className="shot">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={src} alt={`Image ${i + 1}`} /><b>{i + 1}</b>
+          <button className="rm" aria-label="Remove" onClick={() => setShots(shots.filter((_, k) => k !== i))}>✕</button>
+          {i > 0 && <button className="mv" aria-label="Move earlier" onClick={() => { const n = [...shots]; [n[i - 1], n[i]] = [n[i], n[i - 1]]; setShots(n); }}>‹</button>}
+        </div>)}</div>
+        <div className="xs muted" style={{ margin: "8px 2px 0" }}>{shots.length} of {MAX_SHOTS} · in reading order (‹ moves one earlier) · not saved anywhere</div>
+        {lastRead && lastRead.includes("mini") && <button className="xs" style={{ marginTop: 10, color: "#b9a8ff", width: "100%" }} onClick={() => readShots(true)}>Text looks wrong? Read again more carefully (GPT-4o)</button>}
+      </div>}
       </div><div className="c-b">
       {recent.length > 0 && <><div className="sec">Recent applications</div><div className="list">
         {recent.slice(0, 6).map((a) => <button key={a.slug} className="li" onClick={() => openApp(a.slug)}>
@@ -213,7 +258,7 @@ export default function CvStudio() {
           <div className="v"><div><b>{m.score}</b><span>FIT</span></div></div></div>
         <div className="grow"><div className="verdict" style={{ color: col(m.score) }}>{vt}</div>
           <div className="small muted" style={{ marginTop: 5 }}>{j.title}{j.company ? ` · ${j.company}` : ""}</div>
-          <div style={{ marginTop: 7 }}><span className="badge b-mut">{j.family} · {j.seniority}{j.source === "ai" ? " · AI-read" : ""}{j.lang === "nl" ? " · 🇳🇱 read in English" : ""}</span></div></div>
+          <div style={{ marginTop: 7, display: "flex", flexWrap: "wrap", gap: 6 }}><span className="badge b-mut">{j.family} · {j.seniority}</span>{j.source === "ai" && <span className="badge b-mut">AI-read</span>}{j.lang === "nl" && <span className="badge b-rel">Dutch posting · read in English</span>}</div></div>
       </div></div>
       <div className="ai-card"><div className="row" style={{ marginBottom: 6 }}><span className="pill">✨ Verdict</span></div><div className="small" style={{ color: "#e2dcfa" }}>{verdictTxt}</div></div>
       {m.caps.map((c, i) => <div key={i} className="alert a-bad">⛔<div>{c}</div></div>)}
@@ -548,10 +593,71 @@ export default function CvStudio() {
         <div className={`sheet-wrap ${sheet || dyn || busy ? "show" : ""}`} onClick={(e) => { if (e.target === e.currentTarget && !busy) close(); }}>
           <div className="sheet"><div className="grab" />{busy ? <Busy steps={busy} /> : dyn ? (dyn.kind === "share" ? ShareSheet() : dyn.kind === "why" ? WhyLine({ id: dyn.id }) : Dropped()) : sheet}</div>
         </div>
+        {camOpen && <CameraView max={MAX_SHOTS - shots.length} onCancel={() => setCamOpen(false)} onDone={(imgs) => { setCamOpen(false); setShots((s) => [...s, ...imgs].slice(0, MAX_SHOTS)); setLastRead(""); }} />}
         <div className={`toast ${toastMsg ? "show" : ""}`}>{toastMsg}</div>
       </div>
     </div>
   );
+}
+
+// =============================================================================
+// images: screenshots and the in-app camera (phone only). Images are shrunk on the phone,
+// sent once to be read, and never stored.
+// =============================================================================
+const MAX_SHOTS = 15;
+/** a picture -> JPEG data URL, at most 1100 px wide (screenshots stay readable, upload stays small) */
+async function shrink(src: Blob | HTMLVideoElement): Promise<string> {
+  let w: number, h: number, draw: (c: CanvasRenderingContext2D, W: number, H: number) => void;
+  if (src instanceof HTMLVideoElement) {
+    w = src.videoWidth; h = src.videoHeight; draw = (c, W, H) => c.drawImage(src, 0, 0, W, H);
+  } else {
+    const url = URL.createObjectURL(src);
+    const img = await new Promise<HTMLImageElement>((ok, fail) => { const i = new Image(); i.onload = () => ok(i); i.onerror = fail; i.src = url; });
+    w = img.naturalWidth; h = img.naturalHeight; draw = (c, W, H) => { c.drawImage(img, 0, 0, W, H); URL.revokeObjectURL(url); };
+  }
+  const maxW = src instanceof HTMLVideoElement ? 1600 : 1100;
+  const k = Math.min(1, maxW / w, 3000 / h);
+  const W = Math.round(w * k), H = Math.round(h * k);
+  const cv = document.createElement("canvas"); cv.width = W; cv.height = H;
+  const ctx = cv.getContext("2d")!; ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, W, H); draw(ctx, W, H);
+  return cv.toDataURL("image/jpeg", 0.82);
+}
+/** live camera inside the app; photos go to memory only (never to the Photos library) */
+function CameraView({ max, onDone, onCancel }: { max: number; onDone: (imgs: string[]) => void; onCancel: () => void }) {
+  const vid = useRef<HTMLVideoElement>(null);
+  const [shots, setShots] = useState<string[]>([]);
+  const [err, setErr] = useState("");
+  const [flash, setFlash] = useState(false);
+  const fileRef = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    let stream: MediaStream | null = null;
+    navigator.mediaDevices?.getUserMedia({ video: { facingMode: { ideal: "environment" }, width: { ideal: 1920 }, height: { ideal: 1440 } }, audio: false })
+      .then((s) => { stream = s; if (vid.current) { vid.current.srcObject = s; vid.current.play().catch(() => {}); } })
+      .catch(() => setErr("The camera isn't available. Allow camera access for this app in iPhone Settings, or take a photo below."));
+    return () => stream?.getTracks().forEach((t) => t.stop());
+  }, []);
+  const snap = async () => {
+    const v = vid.current;
+    if (!v || !v.videoWidth || shots.length >= max) return;
+    setFlash(true); window.setTimeout(() => setFlash(false), 120);
+    const img = await shrink(v); setShots((s) => [...s, img]);
+  };
+  const full = shots.length >= max;
+  return <div className="cam">
+    {!err ? <video ref={vid} playsInline muted autoPlay /> : <div className="cam-err small">{err}
+      <button className="btn sm" style={{ marginTop: 14 }} onClick={() => fileRef.current?.click()}>Take a photo</button>
+      <input ref={fileRef} type="file" accept="image/*" capture="environment" hidden onChange={async (e) => { const f = e.target.files?.[0]; if (f) { const img = await shrink(f); setShots((s) => [...s, img].slice(0, max)); } e.target.value = ""; }} /></div>}
+    <div className={`cam-flash ${flash ? "on" : ""}`} />
+    <div className="cam-top"><span className="small">{full ? `That's the maximum (${max})` : "Fill the frame with the text, hold steady"}</span></div>
+    {shots.length > 0 && <div className="cam-strip">{shots.map((src, i) => <div key={i} className="shot">
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img src={src} alt={`Photo ${i + 1}`} /><b>{i + 1}</b><button className="rm" aria-label="Remove" onClick={() => setShots(shots.filter((_, k) => k !== i))}>✕</button></div>)}</div>}
+    <div className="cam-bar">
+      <button className="btn sm" onClick={onCancel}>Cancel</button>
+      <button className="shutter" aria-label="Take photo" disabled={!!err || full} onClick={snap} />
+      <button className="btn sm primary" disabled={!shots.length} onClick={() => onDone(shots)}>Done{shots.length ? ` (${shots.length})` : ""}</button>
+    </div>
+  </div>;
 }
 
 // =============================================================================

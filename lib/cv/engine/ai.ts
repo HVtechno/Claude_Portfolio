@@ -116,3 +116,35 @@ HARD RULES (a program checks every line):
 - Start with a strong past-tense verb. 10-28 words. No filler, no clichés.
 - If "level" is "a little", word it modestly and truthfully (e.g. "Used …", "Set up a basic …"), never as expertise.
 Return ONLY JSON: { "lines": [ { "key": "...", "line": "..." } ] }`;
+
+// ------------------------------- vision (screenshots / camera) ----------------
+/** same as callJson, but the user turn carries images (data URLs). Used only to read job text from pictures. */
+export async function callVision(model: string, system: string, note: string, images: string[], maxTokens: number, usage?: Usage): Promise<Json> {
+  const key = process.env.OPENAI_API_KEY;
+  if (!key) throw new Error("no_key");
+  const content = [{ type: "text", text: note }, ...images.map((url) => ({ type: "image_url", image_url: { url, detail: "high" } }))];
+  const res = await fetch("https://api.openai.com/v1/chat/completions", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Authorization: `Bearer ${key}` },
+    body: JSON.stringify({ model, temperature: 0, max_tokens: maxTokens, response_format: { type: "json_object" },
+      messages: [{ role: "system", content: system }, { role: "user", content }] }),
+  });
+  if (!res.ok) throw new Error(`openai_${res.status}: ${(await res.text()).slice(0, 200)}`);
+  const data = await res.json();
+  if (usage) {
+    const u = data?.usage || {};
+    usage.calls++; usage.inTok += u.prompt_tokens || 0; usage.outTok += u.completion_tokens || 0;
+    const p = PRICE[model] || PRICE["gpt-4o"];
+    usage.usd += ((u.prompt_tokens || 0) * p[0] + (u.completion_tokens || 0) * p[1]) / 1e6;
+  }
+  try { return JSON.parse(data?.choices?.[0]?.message?.content ?? ""); } catch { throw new Error("bad_json"); }
+}
+
+export const READ_IMAGES = `You copy the text of ONE job posting from screenshots or photos, in order. You are a careful transcriber, not a writer.
+- The images are consecutive parts of the same page, in the order given. Consecutive images often overlap: write overlapping text only once.
+- Copy the posting's words exactly. Do not translate (Dutch stays Dutch), summarise, correct or add anything.
+- Keep headings and bullet points (start bullets with "- "). Keep line breaks between sections.
+- Leave out the app's own interface: buttons (Apply, Easy Apply, Save, Share, Follow, Message), menus, tabs, status bar, clock, battery, notifications, "Promoted", "People also viewed", "Similar jobs", "Meet the hiring team", reactions, ads, job-seeker insights and premium banners.
+- Keep the job title, company, location and work type if shown at the top.
+- If part of an image is unreadable, skip it and mention it in "unreadable".
+Return ONLY JSON: { "text": "the full posting", "title": "job title or empty", "company": "company or empty", "unreadable": ["image 2: bottom cut off"] }`;

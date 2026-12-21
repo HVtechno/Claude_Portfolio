@@ -199,3 +199,24 @@
 .cs .chips { margin-top: 0; }
 .cs a.li, .cs a.avatar { color: inherit; text-decoration: none; }
 .cs a.avatar { color: #fff; }
+
+/* ---- screenshots + in-app camera (phone only; on a laptop you paste the text) ---- */
+.cs .shots, .cs .cam-strip { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; padding: 2px; }
+.cs .shots::-webkit-scrollbar, .cs .cam-strip::-webkit-scrollbar { display: none; }
+.cs .shot { position: relative; flex: none; width: 64px; height: 108px; border-radius: 10px; overflow: hidden; border: .5px solid rgba(255, 255, 255, .25); background: #000; }
+.cs .shot img { width: 100%; height: 100%; object-fit: cover; object-position: top; display: block; }
+.cs .shot b { position: absolute; left: 4px; bottom: 4px; font-size: 11px; background: rgba(0, 0, 0, .65); border-radius: 6px; padding: 1px 6px; }
+.cs .shot .rm, .cs .shot .mv { position: absolute; top: 3px; width: 22px; height: 22px; border-radius: 50%; background: rgba(0, 0, 0, .7); font-size: 11px; display: grid; place-items: center; }
+.cs .shot .rm { right: 3px; } .cs .shot .mv { left: 3px; font-size: 15px; }
+.cs .cam { position: absolute; inset: 0; z-index: 110; background: #000; display: flex; flex-direction: column; }
+.cs .cam video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.cs .cam-err { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 30px; text-align: center; color: #c3cde2; }
+.cs .cam-flash { position: absolute; inset: 0; background: #fff; opacity: 0; pointer-events: none; transition: opacity .12s; }
+.cs .cam-flash.on { opacity: .7; }
+.cs .cam-top { position: relative; z-index: 2; padding: calc(var(--sb) + 14px) 16px 12px; text-align: center; background: linear-gradient(rgba(0, 0, 0, .6), transparent); }
+.cs .cam-strip { position: absolute; z-index: 2; left: 12px; right: 12px; bottom: calc(118px + env(safe-area-inset-bottom)); }
+.cs .cam-bar { position: absolute; z-index: 2; left: 0; right: 0; bottom: 0; display: flex; align-items: center; justify-content: space-between; padding: 18px 20px calc(22px + env(safe-area-inset-bottom)); background: linear-gradient(transparent, rgba(0, 0, 0, .7)); }
+.cs .cam-bar .btn { min-width: 92px; }
+.cs .shutter { width: 74px; height: 74px; border-radius: 50%; background: #fff; box-shadow: 0 0 0 4px rgba(0, 0, 0, .5), 0 0 0 7px #fff; }
+.cs .shutter:active { transform: scale(.92); } .cs .shutter:disabled { opacity: .4; }
+@media (min-width: 1000px) { .cs .phone-only { display: none !important; } }
