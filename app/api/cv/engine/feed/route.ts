@@ -1,16 +1,17 @@
 // GET  /api/cv/engine/feed            -> Today's jobs, settings, usage, schedule and notification status (owner only)
 // GET  /api/cv/engine/feed?companies=1 -> the companies the engine found
-// PATCH /api/cv/engine/feed { action: "settings" | "dismiss" | "seen" | "block", ... }
+// GET  /api/cv/engine/feed?range=week -> the last 7 days (All jobs › This week)
+// PATCH /api/cv/engine/feed { action: "settings" | "dismiss" | "seen" | "block" | "save" | "check", ... }
 import { NextResponse } from "next/server";
 import { isAuthed } from "@/lib/cv/auth";
 import { getPublished } from "@/lib/cv/store";
 import { bad, deny, readJson } from "@/lib/cv/engine/api";
-import { COUNTRIES, activeRoles, defaultRoles, isRunning, scoreAll, scoreOne } from "@/lib/cv/engine/feed/run";
+import { COUNTRIES, activeRoles, checkJob, defaultRoles, isRunning, scoreAll, scoreOne } from "@/lib/cv/engine/feed/run";
 import { applySchedule, currentSchedule, siteUrlOf } from "@/lib/cv/engine/feed/schedule";
 import { pushEnabled, vapidPublicKey } from "@/lib/cv/engine/feed/push";
 import { serpentEnabled } from "@/lib/cv/engine/feed/serpent";
 import {
-  getFeedJob, getSettings, getUsage, listCompanies, listFeedLite, listSubs, saveCompanies, saveSettings, setJobStatus, type FeedSettings, type Region,
+  getFeedJob, getSettings, getUsage, listCompanies, listFeedLite, listSavedLite, listSubs, patchJob, saveCompanies, saveSettings, setJobStatus, type FeedLite, type FeedSettings, type Region,
 } from "@/lib/cv/engine/feed/store";
 
 export const runtime = "nodejs";
@@ -25,11 +26,17 @@ const todaySince = (s: FeedSettings) => new Date(Math.max(Date.now() - 864e5, s.
 async function state() {
   const s = await getSettings();
   if (!s.roles.length) { s.roles = defaultRoles(await getPublished()); await saveSettings(s).catch(() => {}); }
-  const [jobs, usage, companies, sched, subs] = await Promise.all([
-    listFeedLite(todaySince(s)), getUsage(), listCompanies().catch(() => []), currentSchedule(), listSubs().catch(() => []),
+  const since = todaySince(s);
+  const [recent, saved, usage, companies, sched, subs] = await Promise.all([
+    listFeedLite(new Date(Date.now() - 5 * 864e5).toISOString(), 800), listSavedLite().catch(() => []), getUsage(), listCompanies().catch(() => []), currentSchedule(), listSubs().catch(() => []),
   ]);
-  const list = jobs;
+  // Today's jobs, plus earlier good matches (70+) not acted on yet (carry-over), plus ★ Saved ones
+  const carry = (j: FeedLite) => j.found_at < since && (j.score ?? 0) >= 70 && (j.status === "new" || j.status === "seen") && !j.closed;
+  const list = recent.filter((j) => j.found_at >= since || carry(j) || j.saved);
+  const have = new Set(list.map((j) => j.id));
+  for (const j of saved) if (!have.has(j.id)) list.push(j);
   return {
+    todaySince: since,
     settings: s, roles: activeRoles(s), jobs: list, usage, countries: Object.fromEntries(Object.entries(COUNTRIES).map(([k, v]) => [k, v.name])),
     companies: { found: companies.length, withFeed: companies.filter((c) => c.feed !== "none").length },
     schedule: sched, running: isRunning(),
@@ -42,6 +49,15 @@ export async function GET(req: Request) {
   try {
     const id = new URL(req.url).searchParams.get("id");
     if (id) { const j = await getFeedJob(id); return j ? NextResponse.json({ job: j }) : bad("not_found", 404); }
+    if (new URL(req.url).searchParams.get("range") === "week") {
+      // the last 7 days for "All jobs › This week": up to 40 per day, best first
+      const rows = (await listFeedLite(new Date(Date.now() - 7 * 864e5).toISOString(), 1500)).filter((j) => j.status === "new" || j.status === "seen");
+      const day = (iso: string) => new Date(iso).toLocaleDateString("en-CA", { timeZone: "Europe/Amsterdam" });
+      const by = new Map<string, FeedLite[]>();
+      for (const j of rows) { const d = day(j.found_at); if (!by.has(d)) by.set(d, []); by.get(d)!.push(j); }
+      const jobs = [...by.values()].flatMap((js) => js.sort((a, b) => (b.score ?? -1) - (a.score ?? -1)).slice(0, 40));
+      return NextResponse.json({ jobs });
+    }
     if (new URL(req.url).searchParams.get("companies")) {
       const cs = (await listCompanies()).sort((a, b) => Number(a.blocked) - Number(b.blocked) || b.best - a.best);
       return NextResponse.json({ companies: cs });
@@ -63,6 +79,15 @@ export async function PATCH(req: Request) {
       const st = b.action === "dismiss" ? "dismissed" : b.action === "seen" ? "seen" : "tailored";
       for (const id of ids) await setJobStatus(id, st);
       return NextResponse.json({ ok: true });
+    }
+    if (b.action === "save" && typeof b.id === "string") {
+      const j = await patchJob(b.id, { saved: b.saved ? new Date().toISOString() : null });
+      return j ? NextResponse.json({ ok: true, saved: j.saved || null }) : bad("not_found", 404);
+    }
+    if (b.action === "check" && typeof b.id === "string") {
+      const r = await checkJob(b.id);
+      if (!r.job) return bad("not_found", 404);
+      return NextResponse.json({ state: r.state, closed: r.job.closed || null, checked_at: r.job.checked_at || null });
     }
     if (b.action === "scoreAll") {
       const s = await getSettings();

@@ -5,7 +5,7 @@ import { NextResponse } from "next/server";
 import { isAuthed } from "@/lib/cv/auth";
 import { bad, deny, readJson } from "@/lib/cv/engine/api";
 import { pushEnabled, sendPush } from "@/lib/cv/engine/feed/push";
-import { deleteSub, saveSub } from "@/lib/cv/engine/feed/store";
+import { deleteSub, getSettings, saveSub } from "@/lib/cv/engine/feed/store";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -15,7 +15,10 @@ export async function POST(req: Request) {
   if (!isAuthed()) return deny();
   if (!pushEnabled()) return bad("push_not_configured", 503);
   const b = await readJson(req);
-  if (b?.test) return NextResponse.json(await sendPush({ title: "🎉 You're all set!", body: "Every morning your best-fit jobs land right here: fresh, scored and ready to tailor ✨", url: "/cv/studio", tag: "cv-test" }));
+  if (b?.test) {
+    const s = await getSettings().catch(() => null);
+    return NextResponse.json(await sendPush({ title: "Notifications are on", body: `You'll get your new job matches here every morning at ${s?.time || "07:30"}.`, url: "/cv/studio", tag: "cv-test" }));
+  }
   const sub = b?.subscription as { endpoint?: unknown; keys?: { p256dh?: unknown; auth?: unknown } } | undefined;
   const endpoint = typeof sub?.endpoint === "string" ? sub.endpoint : "";
   const p256dh = typeof sub?.keys?.p256dh === "string" ? sub.keys.p256dh : "", auth = typeof sub?.keys?.auth === "string" ? sub.keys.auth : "";

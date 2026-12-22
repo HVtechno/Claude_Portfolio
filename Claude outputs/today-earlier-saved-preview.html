@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Carry-over, Earlier and Saved · preview</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text",Inter,system-ui,sans-serif;background:#07060f;color:#f2f0ff;display:flex;gap:40px;justify-content:center;align-items:flex-start;padding:32px 16px;flex-wrap:wrap}
+.note{max-width:340px;color:#a9a3c9;font-size:14px;line-height:1.55;padding-top:20px}
+.note h1{color:#fff;font-size:20px;margin-bottom:10px}.note b{color:#fff}.note ol{margin-top:10px}.note li{margin:10px 0 10px 18px}
+.phone{width:390px;height:844px;border-radius:52px;overflow:hidden;position:relative;border:10px solid #1b1a22;box-shadow:0 30px 80px #000a;
+ background:radial-gradient(120% 60% at 80% 0%,#3a1d4f 0%,transparent 60%),radial-gradient(100% 60% at 0% 100%,#142a4a 0%,transparent 60%),#100d24}
+.status{height:46px;display:flex;justify-content:space-between;align-items:center;padding:0 30px;font-weight:600;font-size:15px}
+.bar{height:58px;display:flex;align-items:center;justify-content:space-between;padding:0 16px;border-bottom:1px solid #ffffff10}
+.logo{white-space:nowrap;letter-spacing:4px;font-weight:800;font-size:12px;color:#c9c5e6}.ttl{font-weight:700;font-size:17px}
+.back{color:#b9a8ff;font-weight:600;font-size:15px;cursor:pointer;width:90px}
+.icons{display:flex;gap:8px;width:90px;justify-content:flex-end}.ic{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;background:#ffffff10;font-size:15px}
+.hs{background:linear-gradient(135deg,#d43bb4,#6c3cf0);font-weight:800;font-size:12px}
+.scroll{position:absolute;top:104px;bottom:0;left:0;right:0;overflow-y:auto;padding:14px 16px 120px;scrollbar-width:none}
+.scroll::-webkit-scrollbar{display:none}
+.sec{display:flex;justify-content:space-between;align-items:center;font-size:12px;letter-spacing:1.5px;text-transform:uppercase;color:#a9a3c9;margin:6px 4px 10px}
+.sec span:last-child{text-transform:none;letter-spacing:0}
+.info{background:#ffffff08;border:1px solid #ffffff12;border-radius:18px;padding:13px 15px;font-size:14px;color:#a9a3c9;margin-bottom:12px;line-height:1.45}
+.card{background:linear-gradient(160deg,#ffffff0d,#ffffff05);border:1px solid #ffffff14;border-radius:20px;padding:14px;margin-bottom:10px;animation:in .3s ease both;position:relative}
+.card.carry{border-color:#ff9f4340;background:linear-gradient(160deg,#ff9f430f,#ffffff05)}
+@keyframes in{from{opacity:0;transform:translateY(6px)}}
+.top{display:flex;gap:12px;padding-right:34px}
+.ring{--c:#3ddc97;width:54px;height:54px;flex:none;border-radius:50%;display:grid;place-items:center;font-weight:800;font-size:18px;
+ background:radial-gradient(closest-side,#16132c 80%,transparent 81%),conic-gradient(var(--c) calc(var(--p)*1%),#ffffff14 0)}
+.t{font-weight:700;font-size:16px;line-height:1.25}.m{color:#bdb7dc;font-size:13px;margin-top:3px}
+.tags{display:flex;gap:5px;flex-wrap:wrap;margin-top:7px}.tag{font-size:11px;padding:3px 8px;border-radius:99px;background:#ffffff10;color:#bdb7dc}
+.tag.g{background:#1f4d3a;color:#5ee0a0}.tag.d{background:#ff9f4322;color:#ffb46b}.tag.s{background:#f5c54222;color:#f7d26a}
+.star{position:absolute;top:12px;right:12px;width:34px;height:34px;border-radius:50%;border:1px solid #ffffff18;background:#ffffff0a;color:#9c96bd;font-size:17px;cursor:pointer;display:grid;place-items:center;transition:transform .15s}
+.star.on{color:#f7c948;background:#f7c9481c;border-color:#f7c94855}.star:active{transform:scale(.85)}
+.why{font-size:13px;color:#cfc9ea;margin:10px 0 10px;line-height:1.4}
+.acts{display:flex;gap:7px}.b{border:1px solid #ffffff18;background:#ffffff0c;color:#fff;border-radius:12px;padding:9px 10px;font:inherit;font-size:13px;font-weight:600;cursor:pointer}
+.b.p{flex:1.3;background:linear-gradient(135deg,#7b5cf0,#4f86ea);border:0}.b.n{flex:1}
+.groups{display:flex;gap:8px;margin:4px 0 10px}.groups .b{flex:1;padding:10px}
+.nav{display:flex;gap:8px;margin:14px 0 6px}
+.nav .b{flex:1;padding:13px 10px;font-size:14px;display:flex;align-items:center;justify-content:center;gap:6px}
+.cnt{font-size:11px;background:#ffffff18;border-radius:99px;padding:2px 7px;color:#ddd8f5}
+.daybtn{width:100%;display:flex;align-items:center;justify-content:space-between;background:#ffffff08;border:1px solid #ffffff12;border-radius:16px;padding:13px 15px;margin-bottom:8px;color:#fff;font:inherit;cursor:pointer;text-align:left}
+.daybtn b{font-size:15px}.daybtn small{display:block;color:#a9a3c9;font-size:12px;margin-top:2px}
+.daybtn .best{font-size:12px;color:#5ee0a0;background:#1f4d3a;border-radius:99px;padding:3px 8px;margin-right:6px}
+.daybtn.open{border-color:#7b5cf066;background:#7b5cf014}
+.chev{color:#a9a3c9;transition:transform .2s}.open .chev{transform:rotate(90deg)}
+.empty{text-align:center;color:#a9a3c9;padding:40px 20px;font-size:14px;line-height:1.5}.empty div{font-size:34px;margin-bottom:8px}
+.toast{position:absolute;left:50%;bottom:100px;transform:translateX(-50%) translateY(20px);background:#2a2546f2;border:1px solid #ffffff1c;padding:10px 16px;border-radius:14px;font-size:13px;opacity:0;transition:.25s;white-space:nowrap;pointer-events:none}
+.toast.on{opacity:1;transform:translateX(-50%) translateY(0)}
+.tab{position:absolute;left:12px;right:12px;bottom:18px;height:66px;border-radius:24px;background:#1b2a48e6;backdrop-filter:blur(14px);display:flex;align-items:center;justify-content:space-around;font-size:11px;color:#9aa3c4;border:1px solid #ffffff14}
+.tab div{text-align:center}.tab div span{display:block;font-size:20px}.tab .on{color:#fff;background:#ffffff14;border-radius:16px;padding:6px 16px}
+</style></head><body>
+
+<div class="phone">
+ <div class="status"><span>09:02</span><span>▂▄▆ 91%</span></div>
+ <div class="bar" id="bar"></div>
+ <div class="scroll" id="scroll"></div>
+ <div class="toast" id="toast"></div>
+ <div class="tab"><div class="on"><span>✨</span>Tailor</div><div><span>🧠</span>My skills</div><div><span>💡</span>Insights</div><div><span>📄</span>My CV</div></div>
+</div>
+
+<div class="note">
+ <h1>Carry-over, Earlier and Saved</h1>
+ This is a preview only; nothing is wired. It's Wednesday morning just after the 09:00 run. Try it on the phone:
+ <ol>
+  <li><b>Carry-over.</b> The orange cards at the top of Today are Monday's and Tuesday's good matches (70+) that you didn't act on yet. Each has a "from Mon" tag. They drop off once you tailor them, tap "Not interested", or after 7 days.</li>
+  <li><b>Earlier</b> (bottom of Today) lists the last 14 days, one row per day with the best score. Tap a day to open its jobs, best first.</li>
+  <li><b>★ Save</b> is the star in the corner of every card. Tap it, then open <b>★ Saved</b> at the bottom. Saved jobs stay until you tailor or remove them.</li>
+ </ol>
+ <p style="margin-top:12px">Try "Not interested" on a carry-over card too: it disappears.</p>
+</div>
+
+<script>
+let id=0;const J=(t,c,l,s,why,ago,from)=>({id:++id,t,c,l,s,why,ago,from});
+const carry=[
+ J("Senior Data Engineer","Adyen","Amsterdam, Netherlands",86,"Matches 24 of 27 · missing: Kafka","2d ago","Mon"),
+ J("Azure Data Engineer","Flexton Inc.","Bengaluru, India",72,"Matches 18 of 25 · missing: Performance tuning, Delta Lake","1d ago","Tue")];
+const today=[
+ J("Lead Data Engineer","ING","Amsterdam, Netherlands",88,"Matches 23 of 26 · missing: dbt","3h ago"),
+ J("Azure Data Engineer","ABN AMRO","Amsterdam, Netherlands",82,"Matches 21 of 25 · missing: Terraform","5h ago")];
+const days=[
+ ["Yesterday","Tue 22 Dec",76,72,[
+  J("Azure Data Engineer","Flexton Inc.","Bengaluru, India",72,"Matches 18 of 25 · missing: Performance tuning, Delta Lake","1d ago"),
+  J("Senior Associate-Data Engineer","Acuity Analytics","Bengaluru, India",64,"Matches 22 of 29 · 6 must-haves missing → capped at 64","1d ago"),
+  J("Data Engineer","Euphoric Thought Technologies","Bengaluru, India",64,"Matches 16 of 19 · missing: Delta Lake, Documentation","1d ago")]],
+ ["Mon 21 Dec","",41,86,[
+  J("Senior Data Engineer","Adyen","Amsterdam, Netherlands",86,"Matches 24 of 27 · missing: Kafka","2d ago"),
+  J("Data Platform Engineer","Booking.com","Remote · EU",74,"Matches 17 of 23 · missing: Scala, Airflow","2d ago")]],
+ ["Sun 20 Dec","",18,69,[J("Data Engineer","Picnic","Amsterdam, Netherlands",69,"Matches 15 of 22 · missing: Kotlin","3d ago")]],
+ ["Fri 18 Dec","",52,83,[J("Lead Data Engineer","Rabobank","Utrecht, Netherlands",83,"Matches 22 of 26 · missing: dbt","5d ago")]],
+ ["Thu 17 Dec","",47,78,[J("Databricks Engineer","Infosys","Chennai, India",78,"Matches 19 of 24 · missing: Unity Catalog","6d ago")]],
+ ["Wed 16 Dec","",39,71,[]],["Tue 15 Dec","",44,66,[]],["Mon 14 Dec","",50,80,[]],["Fri 11 Dec","",36,74,[]]];
+const saved=new Map(),gone=new Set();let screen="today",openDay=0;
+const all=()=>[...carry,...today,...days.flatMap(d=>d[4])];
+const ring=s=>`<div class="ring" style="--p:${s};--c:${s>=70?'#3ddc97':'#f5a623'}">${s}</div>`;
+function card(j,opt={}){ if(gone.has(j.t+j.c))return"";const on=saved.has(j.t+j.c);
+ return `<div class="card ${opt.carry?'carry':''}"><button class="star ${on?'on':''}" data-save="${j.id}" aria-label="Save">${on?'★':'☆'}</button>
+ <div class="top">${ring(j.s)}<div><div class="t">${j.t}</div><div class="m">${j.c} · ${j.l}</div>
+ <div class="tags"><span class="tag">via LinkedIn</span><span class="tag g">full text</span>${opt.carry?`<span class="tag d">from ${j.from}</span>`:''}${opt.saved?`<span class="tag s">★ saved ${j.savedAt}</span>`:`<span class="tag">${j.ago}</span>`}</div></div></div>
+ <div class="why">✨ ${j.why}</div><div class="acts"><button class="b p">Check &amp; tailor</button><button class="b n" data-hide="${j.id}">${opt.saved?'Remove':'Not interested'}</button><button class="b">🚫</button></div></div>`;}
+function bar(){document.getElementById("bar").innerHTML=screen==="today"
+ ?`<span class="logo" style="width:90px">HARI · CV</span><span class="ttl">Tailor</span><span class="icons"><span class="ic">🔔</span><span class="ic hs">HS</span></span>`
+ :`<span class="back" data-go="today">‹ Tailor</span><span class="ttl">${screen==="earlier"?"Earlier":"Saved"}</span><span class="icons"></span>`;}
+function render(){bar();let h="";
+ if(screen==="today"){
+  const c=carry.filter(j=>!gone.has(j.t+j.c));
+  h+=`<div class="sec"><span>Today · 23 Dec</span><span>2 at 80+ · 64 in total</span></div>`;
+  if(c.length)h+=`<div class="sec" style="color:#ffb46b;margin-top:0"><span>⏳ Still waiting for you · ${c.length}</span><span></span></div>`+c.map(j=>card(j,{carry:1})).join("");
+  h+=`<div class="sec"><span>New this morning</span><span></span></div>`+today.map(j=>card(j)).join("");
+  h+=`<div class="groups"><button class="b">70–79 · 3</button><button class="b">Below 70 · 59</button></div>`;
+  h+=`<div class="nav"><button class="b" data-go="earlier">🕘 Earlier <span class="cnt">14 days</span></button><button class="b" data-go="saved">★ Saved <span class="cnt">${saved.size}</span></button></div>`;
+  h+=`<div class="sec" style="margin-top:18px"><span>Or paste any job</span><span></span></div><div class="info">A LinkedIn post, a recruiter's WhatsApp, an email or a full job description.</div>`;
+ } else if(screen==="earlier"){
+  h+=`<div class="info">The last 14 days. Jobs you tailored or hid aren't shown.</div>`;
+  days.forEach((d,i)=>{const o=openDay===i;
+   h+=`<button class="daybtn ${o?'open':''}" data-day="${i}"><span><b>${d[0]}</b>${d[1]?` <span style="color:#a9a3c9;font-size:13px">· ${d[1]}</span>`:''}<small>${d[2]} jobs</small></span><span><span class="best">best ${d[3]}</span><span class="chev">›</span></span></button>`;
+   if(o)h+=d[4].length?d[4].map(j=>card(j)).join(""):`<div class="info" style="text-align:center">Example day: jobs would show here.</div>`;});
+ } else {
+  const s=[...saved.values()];
+  h+=s.length?`<div class="sec"><span>${s.length} saved</span><span>best first</span></div>`+s.sort((a,b)=>b.s-a.s).map(j=>card(j,{saved:1})).join("")
+   :`<div class="empty"><div>☆</div>No saved jobs yet.<br>Tap the star on any job to keep it here until you tailor it.</div>`;
+ }
+ const sc=document.getElementById("scroll");sc.innerHTML=h;
+ document.querySelectorAll("[data-go]").forEach(x=>x.onclick=()=>{screen=x.dataset.go;render();sc.scrollTop=0;});
+ document.querySelectorAll("[data-day]").forEach(x=>x.onclick=()=>{const i=+x.dataset.day;openDay=openDay===i?-1:i;render();});
+ document.querySelectorAll("[data-save]").forEach(x=>x.onclick=()=>{const j=all().find(a=>a.id==x.dataset.save),k=j.t+j.c;
+  if(saved.has(k)){saved.delete(k);toast("Removed from Saved");}else{saved.set(k,{...j,savedAt:"today"});toast("★ Saved · find it under ★ Saved");}render();});
+ document.querySelectorAll("[data-hide]").forEach(x=>x.onclick=()=>{const j=all().find(a=>a.id==x.dataset.hide),k=j.t+j.c;
+  if(screen==="saved"){saved.delete(k);toast("Removed from Saved");}else{gone.add(k);saved.delete(k);toast("Hidden. The engine learns what you skip");}render();});
+}
+let tt;function toast(m){const t=document.getElementById("toast");t.textContent=m;t.classList.add("on");clearTimeout(tt);tt=setTimeout(()=>t.classList.remove("on"),1800);}
+saved.set("Lead Data EngineerRabobank",{...days[3][4][0],savedAt:"Fri"});
+render();
+</script>
+</body></html>

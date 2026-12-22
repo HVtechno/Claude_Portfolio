@@ -244,3 +244,31 @@
 .cs .seg button { padding: 6px 9px; border-radius: 8px; font-size: 12px; color: var(--muted); }
 .cs .seg button.on { background: rgba(255, 255, 255, .15); color: #fff; }
 .cs .del { flex: none; width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center; background: rgba(255, 255, 255, .06); font-size: 14px; }
+/* Today header, ★ Save, All jobs, slim paste bar */
+.cs .fjob { position: relative; }
+.cs .fjob.gone { opacity: .55; }
+.cs .fjob .star { position: absolute; top: 12px; right: 12px; width: 34px; height: 34px; border-radius: 50%; border: .5px solid rgba(255, 255, 255, .18); background: rgba(255, 255, 255, .05); color: #9c96bd; font-size: 17px; display: grid; place-items: center; transition: transform .15s; }
+.cs .fjob .star.on { color: #f7c948; background: rgba(247, 201, 72, .12); border-color: rgba(247, 201, 72, .4); }
+.cs .fjob .star:active { transform: scale(.85); }
+.cs .b-star { color: #f7d26a; background: rgba(245, 197, 66, .13); }
+.cs .thead { margin: 6px 4px 12px; }
+.cs .thead .eye { font-size: 12px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: rgba(235, 240, 255, .55); }
+.cs .thead .trow { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 2px; }
+.cs .thead h2 { font-size: 27px; font-weight: 800; letter-spacing: -.02em; line-height: 1.15; margin: 0; }
+.cs .grad { background: linear-gradient(135deg, #a68bff, #6aa7ff); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.cs .tpill { flex: none; background: rgba(255, 255, 255, .08); color: #b9a8ff; font-size: 14px; font-weight: 700; padding: 8px 13px; border-radius: 100px; white-space: nowrap; }
+.cs .tpill b { color: #f7c948; font-weight: 700; }
+.cs .tpill:active { transform: scale(.96); }
+.cs .tempty { text-align: center; color: var(--muted); padding: 22px 16px 18px; font-size: 14px; line-height: 1.5; border-radius: 20px; background: rgba(255, 255, 255, .04); border: .5px solid rgba(255, 255, 255, .1); margin-bottom: 10px; }
+.cs .tempty > div:first-child { font-size: 28px; margin-bottom: 6px; }
+.cs .chips2 { display: flex; gap: 7px; overflow-x: auto; padding: 2px 16px 10px; margin: 0 -16px; scrollbar-width: none; }
+.cs .chips2::-webkit-scrollbar { display: none; }
+.cs .chips2 button { flex: none; border: .5px solid rgba(255, 255, 255, .18); background: rgba(255, 255, 255, .06); color: #d8d3f0; border-radius: 100px; padding: 8px 13px; font-size: 13px; font-weight: 600; }
+.cs .chips2 button.on { background: linear-gradient(135deg, #7b5cf0, #4f86ea); border-color: transparent; color: #fff; }
+.cs .chips2 i { font-style: normal; opacity: .7; margin-left: 5px; font-weight: 500; }
+.cs .when { display: flex; background: rgba(255, 255, 255, .06); border: .5px solid rgba(255, 255, 255, .12); border-radius: 12px; padding: 3px; margin-bottom: 12px; }
+.cs .when button { flex: 1; font-size: 13px; font-weight: 600; padding: 8px; border-radius: 9px; color: var(--muted); }
+.cs .when button.on { background: rgba(255, 255, 255, .14); color: #fff; }
+.cs .pastebar { width: 100%; display: flex; align-items: center; gap: 10px; padding: 14px 16px; border-radius: 18px; border: 1px dashed rgba(255, 255, 255, .22); color: #d7d0f5; font-size: 15px; font-weight: 600; text-align: left; margin-top: 4px; }
+.cs .pastebar .plus { width: 28px; height: 28px; border-radius: 9px; display: grid; place-items: center; background: linear-gradient(135deg, #7b5cf0, #4f86ea); color: #fff; font-size: 17px; flex: none; }
+@media (min-width: 1000px) { .cs .chips2 { margin: 0; padding: 2px 0 10px; } }

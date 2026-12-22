@@ -11,9 +11,9 @@ import type { Application } from "@/lib/cv/engine/store";
 import type { FeedCompany, FeedJob, FeedLite, FeedSettings, FeedUsage } from "@/lib/cv/engine/feed/store";
 
 type Tab = "tailor" | "skills" | "insights" | "cv";
-type Screen = "paste" | "fit" | "gaps" | "review" | "cv" | "letter" | "feed" | "companies" | "fjob";
+type Screen = "paste" | "fit" | "gaps" | "review" | "cv" | "letter" | "feed" | "companies" | "fjob" | "alljobs";
 interface FeedState {
-  settings: FeedSettings; roles: string[]; jobs: FeedLite[]; usage: FeedUsage; running: boolean; countries: Record<string, string>;
+  settings: FeedSettings; roles: string[]; jobs: FeedLite[]; todaySince?: string; usage: FeedUsage; running: boolean; countries: Record<string, string>;
   companies: { found: number; withFeed: number }; schedule: { ready: boolean; jobs: { jobname: string; schedule: string }[] };
   ready: { serpent: boolean; push: boolean; devices: number; publicKey: string };
   scheduleResult?: { ok: boolean; note?: string } | null;
@@ -67,7 +67,10 @@ export default function CvStudio() {
   const [feed, setFeed] = useState<FeedState | null>(null);
   const [feedCos, setFeedCos] = useState<FeedCompany[] | null>(null);
   const [feedJob, setFeedJob] = useState<FeedJob | null>(null);
-  const [feedMore, setFeedMore] = useState<"" | "more" | "low" | "waiting">("");
+  const [allChip, setAllChip] = useState<"all" | "top" | "mid" | "low" | "wait" | "saved">("all");
+  const [allWhen, setAllWhen] = useState<"today" | "week">("today");
+  const [feedWeek, setFeedWeek] = useState<FeedLite[] | null>(null);
+  const [pasteOpen, setPasteOpen] = useState(false);
   const [pushOn, setPushOn] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);
   const toastT = useRef<number>();
@@ -165,7 +168,7 @@ export default function CvStudio() {
     setBusy(["Reading the full job posts", "Scoring them against your career graph", "AI reads the best ones"]);
     try {
       const r = await api<FeedState & { scored: number; pending: number }>("/api/cv/engine/feed", "PATCH", { action: "scoreAll" });
-      setBusy(null); setFeed(r); saveCache({ feed: r }); setFeedMore("");
+      setBusy(null); setFeed(r); saveCache({ feed: r });
       toast(`Scored ${r.scored} of ${r.pending}`);
     } catch (e) { setBusy(null); fail(e); }
   }
@@ -191,6 +194,14 @@ export default function CvStudio() {
     } catch (e) { setBusy(null); fail(e); return null; }
   }
   async function openFeedJob(j0: FeedLite) {
+    const old = Date.now() - Date.parse(j0.found_at) > 2 * 864e5;
+    if (old && (!j0.checked_at || Date.now() - Date.parse(j0.checked_at) > 12 * 36e5)) {
+      setBusy(["Checking the job is still open"]);
+      const c = await api<{ state: "open" | "closed" | "unknown"; closed: string | null; checked_at: string | null }>("/api/cv/engine/feed", "PATCH", { action: "check", id: j0.id }).catch(() => null);
+      setBusy(null);
+      if (c) patchLocal(j0.id, (x) => ({ ...x, closed: c.closed, checked_at: c.checked_at }));
+      if (c?.state === "closed") { toast("This job has closed, so it's off your list"); return; }
+    } else if (j0.closed) { toast("This job has closed"); return; }
     if (j0.status === "new") api("/api/cv/engine/feed", "PATCH", { action: "seen", id: j0.id }).catch(() => {});
     let j: FeedJob | null = null;
     if (j0.full && j0.score !== null) { try { j = (await api<{ job: FeedJob }>(`/api/cv/engine/feed?id=${encodeURIComponent(j0.id)}`)).job; } catch (e) { return fail(e); } }
@@ -206,14 +217,32 @@ export default function CvStudio() {
     setApp(null); setGraph(null); setGapsData(null); setGapAns({}); setSessionFacts([]); setShots([]); setLastRead("");
     go("fit");
   }
+  /** change one job everywhere it's shown (Today and All jobs › This week) */
+  function patchLocal(id: string, f: (x: FeedLite) => FeedLite | null) {
+    const m = (xs: FeedLite[]) => xs.flatMap((x) => (x.id === id ? (f(x) ? [f(x) as FeedLite] : []) : [x]));
+    setFeed((fd) => (fd ? { ...fd, jobs: m(fd.jobs) } : fd));
+    setFeedWeek((w) => (w ? m(w) : w));
+  }
+  function toggleSave(j: FeedLite) {
+    const on = !j.saved;
+    patchLocal(j.id, (x) => ({ ...x, saved: on ? new Date().toISOString() : null }));
+    if (on && feed && !feed.jobs.some((x) => x.id === j.id)) setFeed({ ...feed, jobs: [...feed.jobs, { ...j, saved: new Date().toISOString() }] });
+    toast(on ? "★ Saved · find it in All jobs › Saved" : "Removed from Saved");
+    api("/api/cv/engine/feed", "PATCH", { action: "save", id: j.id, saved: on }).catch((e) => { fail(e); patchLocal(j.id, (x) => ({ ...x, saved: j.saved ?? null })); });
+  }
+  async function loadWeek() {
+    try { setFeedWeek((await api<{ jobs: FeedLite[] }>("/api/cv/engine/feed?range=week")).jobs); } catch (e) { fail(e); }
+  }
   function dismissFeed(j: FeedLite) {
     if (!feed) return;
     setFeed({ ...feed, jobs: feed.jobs.filter((x) => x.id !== j.id) });
+    setFeedWeek((w) => (w ? w.filter((x) => x.id !== j.id) : w));
     api("/api/cv/engine/feed", "PATCH", { action: "dismiss", id: j.id }).then(() => toast("Hidden. The engine learns what you skip"), fail);
   }
   function blockCompany(j: FeedLite) {
     if (!feed || !j.company) return;
     setFeed({ ...feed, jobs: feed.jobs.filter((x) => x.company !== j.company) });
+    setFeedWeek((w) => (w ? w.filter((x) => x.company !== j.company) : w));
     api("/api/cv/engine/feed", "PATCH", { action: "block", company: j.company, blocked: true }).then(() => toast(`No more jobs from ${j.company} (undo in Companies found)`), fail);
   }
   async function runFeedNow() {
@@ -355,10 +384,10 @@ export default function CvStudio() {
 
   // ---------------- layout ----------------
   const flow = tab === "tailor" && screen !== "paste";
-  const titles: Record<Screen, string> = { paste: "Tailor", fit: "Your fit", gaps: "Close the gaps", review: "Your new lines", cv: "Tailored CV", letter: ltype === "cover" ? "Cover letter" : "Motivation letter", feed: "Job search", companies: "Companies found", fjob: "Quick score" };
-  const backTo: Record<Screen, Screen> = { paste: "paste", fit: "paste", gaps: app ? "cv" : "fit", review: "gaps", cv: "fit", letter: "cv", feed: "paste", companies: "feed", fjob: "paste" };
-  const step = { paste: 0, fit: 1, gaps: 1, review: 1, cv: 2, letter: 2, feed: 0, companies: 0, fjob: 1 }[screen];
-  const settingsScreen = screen === "feed" || screen === "companies";
+  const titles: Record<Screen, string> = { paste: "Tailor", fit: "Your fit", gaps: "Close the gaps", review: "Your new lines", cv: "Tailored CV", letter: ltype === "cover" ? "Cover letter" : "Motivation letter", feed: "Job search", companies: "Companies found", fjob: "Quick score", alljobs: "All jobs" };
+  const backTo: Record<Screen, Screen> = { paste: "paste", fit: "paste", gaps: app ? "cv" : "fit", review: "gaps", cv: "fit", letter: "cv", feed: "paste", companies: "feed", fjob: "paste", alljobs: "paste" };
+  const step = { paste: 0, fit: 1, gaps: 1, review: 1, cv: 2, letter: 2, feed: 0, companies: 0, fjob: 1, alljobs: 0 }[screen];
+  const settingsScreen = screen === "feed" || screen === "companies" || screen === "alljobs";
   let cta: ReactNode = null;
   if (tab === "tailor") {
     if (screen === "paste" && (jd.trim() || shots.length || !feed?.jobs.length)) cta = shots.length && !lastRead
@@ -379,6 +408,7 @@ export default function CvStudio() {
     return <>
       {TodaySection()}
       <div className="cols c2"><div className="c-a">
+      {feed?.settings.enabled && !pasteOpen && !jd.trim() && !shots.length ? <button className="pastebar" onClick={() => setPasteOpen(true)}><span className="plus">＋</span>Paste a job<span className="xs muted" style={{ marginLeft: "auto", fontWeight: 500 }}>English or Dutch</span></button> : <>
       <div className="ai-card"><div className="row" style={{ marginBottom: 6 }}><span className="pill">✨ Engine</span><b>Paste any job</b></div>
         <div className="small" style={{ color: "#d7d0f5" }}>A LinkedIn post, a recruiter&apos;s WhatsApp, an email or a full job description. English or Dutch.</div></div>
       <textarea className="in jd" value={jd} onChange={(e) => setJd(e.target.value)} placeholder="Paste the job description here…" />
@@ -401,6 +431,8 @@ export default function CvStudio() {
         <div className="xs muted" style={{ margin: "8px 2px 0" }}>{shots.length} of {MAX_SHOTS} · in reading order (‹ moves one earlier) · not saved anywhere</div>
         {lastRead && lastRead.includes("mini") && <button className="xs" style={{ marginTop: 10, color: "#b9a8ff", width: "100%" }} onClick={() => readShots(true)}>Text looks wrong? Read again more carefully (GPT-4o)</button>}
       </div>}
+      {feed?.settings.enabled && !jd.trim() && !shots.length && <button className="xs muted" style={{ width: "100%", padding: "10px 0" }} onClick={() => setPasteOpen(false)}>Close</button>}
+      </>}
       </div><div className="c-b">
       {recent.length > 0 && <><div className="sec">Recent applications</div><div className="list">
         {recent.slice(0, 8).map((a) => <div key={a.slug} className="li" style={{ display: "block" }}>
@@ -569,12 +601,14 @@ export default function CvStudio() {
 
 
   // ---------------- daily job search: Today, settings, companies ----------------
-  function FeedCard(j: FeedLite) {
+  function FeedCard(j: FeedLite, o: { from?: boolean; savedList?: boolean } = {}) {
     const fs = feed!.settings;
+    const dayName = (iso: string) => (new Date(iso).toDateString() === new Date().toDateString() ? "today" : new Date(iso).toLocaleDateString(undefined, { weekday: "short" }));
     const ago = (iso: string | null) => { if (!iso) return ""; const t = Date.parse(iso); if (Number.isNaN(t)) return iso.slice(0, 10); const h = Math.round((Date.now() - t) / 36e5); return h < 1 ? "just now" : h < 24 ? `${h}h ago` : `${Math.round(h / 24)}d ago`; };
     const sc = j.score, R = 20, C2 = 2 * Math.PI * R;
-    return <div key={j.id} className={`fjob ${j.status === "new" ? "new" : ""}`}>
-      <div className="row" style={{ alignItems: "flex-start", gap: 12 }}>
+    return <div key={j.id} className={`fjob ${j.status === "new" ? "new" : ""} ${j.closed ? "gone" : ""}`}>
+      <button className={`star ${j.saved ? "on" : ""}`} aria-label={j.saved ? "Remove from Saved" : "Save this job"} onClick={() => toggleSave(j)}>{j.saved ? "★" : "☆"}</button>
+      <div className="row" style={{ alignItems: "flex-start", gap: 12, paddingRight: 34 }}>
         <div className="fsc"><svg width="50" height="50"><circle cx="25" cy="25" r={R} stroke="rgba(255,255,255,.08)" strokeWidth="5" fill="none" />{sc !== null && <circle cx="25" cy="25" r={R} stroke={col(sc)} strokeWidth="5" fill="none" strokeLinecap="round" strokeDasharray={C2} strokeDashoffset={C2 * (1 - sc / 100)} />}</svg><b>{sc ?? "–"}</b></div>
         <div className="grow" style={{ minWidth: 0 }}>
           <div style={{ fontWeight: 700, fontSize: 15, lineHeight: 1.3 }}>{j.title}</div>
@@ -585,7 +619,9 @@ export default function CvStudio() {
             {j.full ? <span className="badge b-ok">full text</span> : <span className="badge b-warn">{sc === null ? "tap Get score" : "quick score"}</span>}
             {j.tags.includes("visa") && <span className="badge b-warn">visa needed?</span>}
             {j.tags.includes("dutch") && <span className="badge b-rel">Dutch posting</span>}
-            {(j.posted_at || j.found_at) && <span className="badge b-mut">{ago(j.posted_at || j.found_at)}</span>}
+            {o.from && <span className="badge b-warn">from {dayName(j.found_at)}</span>}
+            {o.savedList && j.saved && <span className="badge b-star">★ saved {dayName(j.saved)}</span>}
+            {j.closed ? <span className="badge b-mut">Closed</span> : (j.posted_at || j.found_at) && <span className="badge b-mut">{ago(j.posted_at || j.found_at)}</span>}
             {j.status === "new" && <span className="badge b-ok">new</span>}
           </div>
         </div>
@@ -593,7 +629,7 @@ export default function CvStudio() {
       {j.why && sc !== null && <div className="small" style={{ color: "#d7d0f5", marginTop: 10 }}>✨ {j.why}</div>}
       <div className="facts">
         <button className="btn sm primary grow" onClick={() => openFeedJob(j)}>{j.full && j.score !== null ? "Check & tailor" : "Get score"}</button>
-        <button className="btn sm" onClick={() => dismissFeed(j)}>Not interested</button>
+        {o.savedList ? <button className="btn sm" onClick={() => toggleSave(j)}>Remove</button> : <button className="btn sm" onClick={() => dismissFeed(j)}>Not interested</button>}
         <button className="btn sm ico" aria-label="Hide this company" title="Hide all jobs from this company" onClick={() => blockCompany(j)}>🚫</button>
       </div>
     </div>;
@@ -603,32 +639,63 @@ export default function CvStudio() {
     const fs = feed.settings;
     if (!fs.enabled) return <button className="card row" style={{ width: "100%", textAlign: "left" }} onClick={() => go("feed")}>
       <span style={{ fontSize: 22 }}>🔔</span><div className="grow"><div className="small" style={{ fontWeight: 600 }}>Best-matching jobs every morning</div><div className="xs muted">New LinkedIn and company-site jobs from the last 24 hours, scored against your CV</div></div><span className="muted">Set up ›</span></button>;
-    const today = new Date().toDateString();
-    const live = feed.jobs.filter((j) => j.status !== "dismissed" && j.status !== "tailored");
-    const good = live.filter((j) => (j.score ?? 0) >= fs.minScore).sort((a, b) => (b.score ?? 0) - (a.score ?? 0));
-    const more = live.filter((j) => j.score !== null && j.score >= 70 && j.score < fs.minScore).sort((a, b) => (b.score ?? 0) - (a.score ?? 0));
-    const waiting = live.filter((j) => j.score === null);
-    const low = live.filter((j) => j.score !== null && j.score < 70).sort((a, b) => (b.score ?? 0) - (a.score ?? 0));
+    const since = feed.todaySince || "";
+    const live = feed.jobs.filter((j) => j.status !== "dismissed" && j.status !== "tailored" && !j.closed);
+    const isToday = (j: FeedLite) => j.found_at >= since;
+    const floor = Math.min(70, fs.minScore);
+    const forYou = live.filter((j) => (j.score ?? 0) >= floor && (isToday(j) || Date.now() - Date.parse(j.found_at) <= 5 * 864e5)).sort((a, b) => (b.score ?? 0) - (a.score ?? 0)).slice(0, 5);
+    const todayAll = live.filter(isToday).length;
+    const saved = feed.jobs.filter((j) => j.saved && j.status !== "tailored" && j.status !== "dismissed").length;
     const lr = fs.lastRun;
     const paused = fs.pausedUntil && Date.parse(fs.pausedUntil) > Date.now();
     return <>
-      <div className="sec" style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginTop: 4 }}>
-        <span>Today · {new Date().toLocaleDateString(undefined, { day: "numeric", month: "short" })}</span>
-        <span className="xs" style={{ textTransform: "none", letterSpacing: 0 }}>{good.length} at {fs.minScore}+ · {live.length} in total</span>
+      <div className="thead">
+        <div className="eye">{new Date().toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long" })}</div>
+        <div className="trow">
+          <h2>{forYou.length ? <><span className="grad">{forYou.length} job{forYou.length > 1 ? "s" : ""}</span> for you</> : <><span className="grad">Nothing new</span> today</>}</h2>
+          <button className="tpill" onClick={() => { setAllChip("all"); setAllWhen("today"); go("alljobs"); }}>All {todayAll}{saved > 0 && <b> · ★{saved}</b>} ›</button>
+        </div>
       </div>
       {paused && <div className="alert a-warn">⏸<div>Paused until {new Date(fs.pausedUntil as string).toLocaleDateString()}. <button style={{ color: "#b9a8ff", fontWeight: 600 }} onClick={() => saveFeed({ pausedUntil: null }, "Job search is back on")}>Resume now</button></div></div>}
       {feed.running && <div className="card small muted">🔎 Searching now…</div>}
-      {!good.length && !feed.running && <div className="card small muted">{lr ? `No new jobs at ${fs.minScore}+ ${new Date(lr.at).toDateString() === today ? "today" : "since the last search"} (last search ${new Date(lr.at).toLocaleString(undefined, { weekday: "short", hour: "2-digit", minute: "2-digit" })}).` : `The first search runs at ${fs.time}. Or tap 🔔 → Run now.`}</div>}
-      {good.slice(0, 10).map(FeedCard)}
-      {(more.length > 0 || low.length > 0 || waiting.length > 0) && <div className="row" style={{ gap: 8, marginBottom: 8, flexWrap: "wrap" }}>
-        {more.length > 0 && <button className={`btn sm grow ${feedMore === "more" ? "primary" : ""}`} onClick={() => setFeedMore(feedMore === "more" ? "" : "more")}>70–{fs.minScore - 1} · {more.length}</button>}
-        {low.length > 0 && <button className={`btn sm grow ${feedMore === "low" ? "primary" : ""}`} onClick={() => setFeedMore(feedMore === "low" ? "" : "low")}>Below 70 · {low.length}</button>}
-        {waiting.length > 0 && <button className={`btn sm grow ${feedMore === "waiting" ? "primary" : ""}`} onClick={() => setFeedMore(feedMore === "waiting" ? "" : "waiting")}>Not scored · {waiting.length}</button>}
+      {forYou.map((j) => FeedCard(j, { from: !isToday(j) }))}
+      {!forYou.length && !feed.running && <div className="tempty"><div>☕</div>
+        {lr ? <>No new jobs at {floor}+ this morning.<br />The next search runs {paused ? "when the pause ends" : `tomorrow at ${fs.time}`}.</> : <>The first search runs at {fs.time}.<br />Or tap 🔔 → Run a search now.</>}
+        {todayAll > 0 && <><br /><button className="btn sm" style={{ marginTop: 12 }} onClick={() => { setAllChip("all"); setAllWhen("today"); go("alljobs"); }}>See all jobs ›</button></>}
       </div>}
-      {feedMore === "more" && more.slice(0, 15).map(FeedCard)}
-      {feedMore === "low" && low.slice(0, 30).map(FeedCard)}
-      {feedMore === "waiting" && <><button className="btn sm ai full" style={{ marginBottom: 10 }} onClick={scoreAllFeed}>✨ Score all {waiting.length} now</button>{waiting.slice(0, 15).map(FeedCard)}</>}
-      <div className="sec">Or paste any job</div>
+    </>;
+  }
+  function AllJobsView() {
+    if (!feed) return null;
+    const fs = feed.settings;
+    const since = feed.todaySince || "";
+    const ok = (j: FeedLite) => j.status !== "dismissed" && j.status !== "tailored";
+    const savedJobs = feed.jobs.filter((j) => j.saved && ok(j)).sort((a, b) => (b.score ?? 0) - (a.score ?? 0));
+    const base = (allWhen === "week" ? feedWeek || [] : feed.jobs.filter((j) => j.found_at >= since)).filter((j) => ok(j) && !j.closed);
+    const hi = fs.minScore, f = {
+      all: base, top: base.filter((j) => (j.score ?? -1) >= hi), mid: base.filter((j) => j.score !== null && j.score >= 70 && j.score < hi),
+      low: base.filter((j) => j.score !== null && j.score < Math.min(70, hi)), wait: base.filter((j) => j.score === null), saved: savedJobs,
+    };
+    const chips: [typeof allChip, string][] = [["all", "All"], ["top", `${hi}+`], ...(hi > 70 ? [["mid", `70–${hi - 1}`] as [typeof allChip, string]] : []), ["low", `Below ${Math.min(70, hi)}`], ...(f.wait.length ? [["wait", "Not scored"] as [typeof allChip, string]] : []), ["saved", "★ Saved"]];
+    const list = allChip === "saved" ? savedJobs : [...f[allChip]].sort((a, b) => (b.score ?? -1) - (a.score ?? -1));
+    const dayKey = (iso: string) => new Date(iso).toDateString();
+    const dayLabel = (iso: string) => { const d = new Date(iso), t = new Date(); const y = new Date(t.getTime() - 864e5); return d.toDateString() === t.toDateString() ? "Today" : d.toDateString() === y.toDateString() ? "Yesterday" : d.toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" }); };
+    let body: ReactNode;
+    if (allWhen === "week" && allChip !== "saved" && !feedWeek) body = <div className="card small muted">Loading the last 7 days…</div>;
+    else if (!list.length) body = <div className="tempty"><div>{allChip === "saved" ? "☆" : "🔍"}</div>{allChip === "saved" ? <>No saved jobs yet.<br />Tap the ☆ on any job to keep it here until you tailor it.</> : "Nothing here."}</div>;
+    else if (allWhen === "week" && allChip !== "saved") {
+      const groups: { k: string; label: string; js: FeedLite[] }[] = [];
+      for (const j of [...list].sort((a, b) => b.found_at.localeCompare(a.found_at))) { const k = dayKey(j.found_at); let g = groups.find((x) => x.k === k); if (!g) { g = { k, label: dayLabel(j.found_at), js: [] }; groups.push(g); } g.js.push(j); }
+      body = groups.map((g) => <div key={g.k}><div className="sec">{g.label} · {g.js.length}</div>{g.js.sort((a, b) => (b.score ?? -1) - (a.score ?? -1)).slice(0, 30).map((j) => FeedCard(j))}</div>);
+    } else body = list.slice(0, 40).map((j) => FeedCard(j, { savedList: allChip === "saved", from: allChip !== "saved" && j.found_at < since }));
+    return <>
+      <div className="chips2">{chips.map(([k, l]) => <button key={k} className={allChip === k ? "on" : ""} onClick={() => setAllChip(k)}>{l}<i>{f[k].length}</i></button>)}</div>
+      {allChip !== "saved" && <div className="when">
+        <button className={allWhen === "today" ? "on" : ""} onClick={() => setAllWhen("today")}>Today</button>
+        <button className={allWhen === "week" ? "on" : ""} onClick={() => { setAllWhen("week"); if (!feedWeek) loadWeek(); }}>This week</button>
+      </div>}
+      {allChip === "wait" && f.wait.length > 0 && <button className="btn sm ai full" style={{ marginBottom: 10 }} onClick={scoreAllFeed}>✨ Score all {f.wait.length} now</button>}
+      {body}
     </>;
   }
   function FeedJobView() {
@@ -639,8 +706,8 @@ export default function CvStudio() {
       {FeedCard({ ...j, status: "seen" })}
       {j.url && <a className="btn full" style={{ marginBottom: 10 }} href={j.url} target="_blank" rel="noreferrer">↗ Open the job</a>}
       <div className="row">
-        <button className="btn sm grow" onClick={() => { setJd(""); go("paste"); toast("Paste the full job text in the box"); }}>📋 Paste full text</button>
-        <button className="btn sm grow" onClick={() => { setJd(""); go("paste"); toast("Tap 🖼 Screenshots below"); }}>🖼 Screenshots</button>
+        <button className="btn sm grow" onClick={() => { setJd(""); setPasteOpen(true); go("paste"); toast("Paste the full job text in the box"); }}>📋 Paste full text</button>
+        <button className="btn sm grow" onClick={() => { setJd(""); setPasteOpen(true); go("paste"); toast("Tap 🖼 Screenshots below"); }}>🖼 Screenshots</button>
       </div>
       {j.text.length >= 200 && <button className="btn sm full" style={{ marginTop: 10 }} onClick={() => { setJd(`${j.title}\n${j.company}\n${j.location}\n\n${j.text}`); go("paste"); }}>Use the short text anyway</button>}
     </>;
@@ -969,7 +1036,7 @@ export default function CvStudio() {
 
   // ---------------- render ----------------
   const body = tab === "skills" ? SkillsView() : tab === "insights" ? InsightsView() : tab === "cv" ? null
-    : { paste: PasteView, fit: FitView, gaps: GapsView, review: ReviewView, cv: CvView, letter: LetterView, feed: FeedView, companies: CompaniesView, fjob: FeedJobView }[screen]();
+    : { paste: PasteView, fit: FitView, gaps: GapsView, review: ReviewView, cv: CvView, letter: LetterView, feed: FeedView, companies: CompaniesView, fjob: FeedJobView, alljobs: AllJobsView }[screen]();
   return (
     <div className="cs" style={{ ["--hue" as string]: HUE[tab], ["--hb" as string]: flow ? "66px" : "56px", ["--pb" as string]: tab === "cv" ? "190px" : cta ? (flow ? "120px" : "190px") : "120px" }}>
       <div className="frame">

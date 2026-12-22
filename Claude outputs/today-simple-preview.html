@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Simpler Today · preview</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text",Inter,system-ui,sans-serif;background:#07060f;color:#f2f0ff;display:flex;gap:40px;justify-content:center;align-items:flex-start;padding:32px 16px;flex-wrap:wrap}
+.note{max-width:340px;color:#a9a3c9;font-size:14px;line-height:1.55;padding-top:20px}
+.note h1{color:#fff;font-size:20px;margin-bottom:10px}.note b{color:#fff}.note li{margin:9px 0 9px 18px}
+.phone{width:390px;height:844px;border-radius:52px;overflow:hidden;position:relative;border:10px solid #1b1a22;box-shadow:0 30px 80px #000a;
+ background:radial-gradient(120% 60% at 80% 0%,#3a1d4f 0%,transparent 60%),radial-gradient(100% 60% at 0% 100%,#142a4a 0%,transparent 60%),#100d24}
+.status{height:46px;display:flex;justify-content:space-between;align-items:center;padding:0 30px;font-weight:600;font-size:15px}
+.bar{height:58px;display:flex;align-items:center;justify-content:space-between;padding:0 16px;border-bottom:1px solid #ffffff10}
+.logo{white-space:nowrap;letter-spacing:4px;font-weight:800;font-size:12px;color:#c9c5e6;width:96px}.ttl{font-weight:700;font-size:17px}
+.back{color:#b9a8ff;font-weight:600;font-size:15px;cursor:pointer;width:96px}
+.icons{display:flex;gap:8px;width:96px;justify-content:flex-end}.ic{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;background:#ffffff10;font-size:15px}
+.hs{background:linear-gradient(135deg,#d43bb4,#6c3cf0);font-weight:800;font-size:12px}
+.scroll{position:absolute;top:104px;bottom:0;left:0;right:0;overflow-y:auto;padding:16px 16px 120px;scrollbar-width:none}
+.scroll::-webkit-scrollbar{display:none}
+.head{display:flex;align-items:baseline;justify-content:space-between;margin:2px 4px 12px}
+.head h2{font-size:24px;font-weight:800;letter-spacing:-.3px}.head h2 span{background:linear-gradient(135deg,#a68bff,#6aa7ff);-webkit-background-clip:text;color:transparent}
+.head small{color:#a9a3c9;font-size:13px}
+.see{border:0;background:#ffffff0e;color:#b9a8ff;font:inherit;font-size:14px;font-weight:700;padding:7px 12px;border-radius:99px;cursor:pointer;white-space:nowrap}.see:active{transform:scale(.96)}
+.sub{color:#a9a3c9;font-size:13px;margin:-6px 4px 12px}
+.empty .b{margin-top:12px}
+.card{background:linear-gradient(160deg,#ffffff0d,#ffffff05);border:1px solid #ffffff14;border-radius:20px;padding:14px;margin-bottom:10px;animation:in .3s ease both;position:relative}
+@keyframes in{from{opacity:0;transform:translateY(6px)}}
+.top{display:flex;gap:12px;padding-right:34px}
+.ring{--c:#3ddc97;width:54px;height:54px;flex:none;border-radius:50%;display:grid;place-items:center;font-weight:800;font-size:18px;
+ background:radial-gradient(closest-side,#16132c 80%,transparent 81%),conic-gradient(var(--c) calc(var(--p)*1%),#ffffff14 0)}
+.t{font-weight:700;font-size:16px;line-height:1.25}.m{color:#bdb7dc;font-size:13px;margin-top:3px}
+.tags{display:flex;gap:5px;flex-wrap:wrap;margin-top:7px}.tag{font-size:11px;padding:3px 8px;border-radius:99px;background:#ffffff10;color:#bdb7dc}
+.tag.d{background:#ff9f4322;color:#ffb46b}.tag.s{background:#f5c54222;color:#f7d26a}.tag.x{background:#ffffff14;color:#8e89ab}
+.star{position:absolute;top:12px;right:12px;width:34px;height:34px;border-radius:50%;border:1px solid #ffffff18;background:#ffffff0a;color:#9c96bd;font-size:17px;cursor:pointer;display:grid;place-items:center;transition:transform .15s}
+.star.on{color:#f7c948;background:#f7c9481c;border-color:#f7c94855}.star:active{transform:scale(.85)}
+.why{font-size:13px;color:#cfc9ea;margin:10px 0 10px;line-height:1.4}
+.acts{display:flex;gap:7px}.b{border:1px solid #ffffff18;background:#ffffff0c;color:#fff;border-radius:12px;padding:9px 10px;font:inherit;font-size:13px;font-weight:600;cursor:pointer}
+.b.p{flex:1.3;background:linear-gradient(135deg,#7b5cf0,#4f86ea);border:0}.b.n{flex:1}
+.all{width:100%;text-align:left;display:flex;align-items:center;justify-content:space-between;padding:15px 16px;border-radius:18px;background:#ffffff0a;border:1px solid #ffffff16;color:#fff;font:inherit;font-size:15px;font-weight:700;cursor:pointer;margin:6px 0 10px}
+.all small{display:block;color:#a9a3c9;font-weight:500;font-size:12px;margin-top:2px}.all .chev{color:#a9a3c9;font-size:20px}
+.paste{width:100%;display:flex;align-items:center;gap:10px;padding:14px 16px;border-radius:18px;border:1px dashed #ffffff2a;background:none;color:#cfc9ea;font:inherit;font-size:15px;font-weight:600;cursor:pointer}
+.paste .plus{width:28px;height:28px;border-radius:9px;display:grid;place-items:center;background:linear-gradient(135deg,#7b5cf0,#4f86ea);color:#fff;font-size:18px}
+.pbox{border-radius:18px;background:#ffffff08;border:1px solid #ffffff16;padding:14px;animation:in .25s ease both}
+.pbox textarea{width:100%;height:150px;background:none;border:0;color:#fff;font:inherit;font-size:15px;resize:none;outline:none}
+.pbox textarea::placeholder{color:#8e89ab}
+.prow{display:flex;gap:8px;margin-top:8px}
+.empty{text-align:center;color:#a9a3c9;padding:24px 16px 18px;font-size:14px;line-height:1.5;border-radius:20px;background:#ffffff06;border:1px solid #ffffff10;margin-bottom:10px}
+.empty div{font-size:28px;margin-bottom:6px}
+.chips{display:flex;gap:7px;overflow-x:auto;padding:2px 0 10px;scrollbar-width:none;margin:0 -16px;padding-left:16px;padding-right:16px}
+.chips::-webkit-scrollbar{display:none}
+.chip{flex:none;border:1px solid #ffffff18;background:#ffffff0a;color:#d8d3f0;border-radius:99px;padding:8px 13px;font:inherit;font-size:13px;font-weight:600;cursor:pointer}
+.chip.on{background:linear-gradient(135deg,#7b5cf0,#4f86ea);border-color:transparent;color:#fff}
+.chip i{font-style:normal;opacity:.7;margin-left:4px;font-weight:500}
+.when{display:flex;background:#ffffff0a;border:1px solid #ffffff14;border-radius:12px;padding:3px;margin-bottom:12px}
+.when button{flex:1;border:0;background:none;color:#cfcae8;font:inherit;font-size:13px;font-weight:600;padding:7px;border-radius:9px;cursor:pointer}
+.when button.on{background:#ffffff1a;color:#fff}
+.day{font-size:12px;color:#a9a3c9;margin:12px 4px 8px;font-weight:600;letter-spacing:.5px;text-transform:uppercase}
+.toast{position:absolute;left:50%;bottom:100px;transform:translateX(-50%) translateY(20px);background:#2a2546f2;border:1px solid #ffffff1c;padding:10px 16px;border-radius:14px;font-size:13px;opacity:0;transition:.25s;white-space:nowrap;pointer-events:none}
+.toast.on{opacity:1;transform:translateX(-50%) translateY(0)}
+.tab{position:absolute;left:12px;right:12px;bottom:18px;height:66px;border-radius:24px;background:#1b2a48e6;backdrop-filter:blur(14px);display:flex;align-items:center;justify-content:space-around;font-size:11px;color:#9aa3c4;border:1px solid #ffffff14}
+.tab div{text-align:center}.tab div span{display:block;font-size:20px}.tab .on{color:#fff;background:#ffffff14;border-radius:16px;padding:6px 16px}
+.demo{display:flex;gap:6px;margin-top:14px;flex-wrap:wrap}.demo button{border:1px solid #ffffff22;background:#ffffff0c;color:#fff;border-radius:10px;padding:7px 10px;font:inherit;font-size:12px;cursor:pointer}
+</style></head><body>
+
+<div class="phone">
+ <div class="status"><span>09:02</span><span>▂▄▆ 91%</span></div>
+ <div class="bar" id="bar"></div>
+ <div class="scroll" id="scroll"></div>
+ <div class="toast" id="toast"></div>
+ <div class="tab"><div class="on"><span>✨</span>Tailor</div><div><span>🧠</span>My skills</div><div><span>💡</span>Insights</div><div><span>📄</span>My CV</div></div>
+</div>
+
+<div class="note">
+ <h1>Simpler Today</h1>
+ This is a preview only; nothing is wired. The main screen now has just four things:
+ <ul>
+  <li><b>Today · 3 for you</b>: one line replaces the date, the counts and the "no jobs" card.</li>
+  <li><b>Up to 5 cards</b>, best first. Unfinished ones from earlier days are mixed in with a small "from Mon" tag.</li>
+  <li><b>All 63 ›</b> sits at the top right of the header and opens everything else: filter chips (All · 80+ · 70–79 · Below 70 · ★ Saved) and a Today / This week switch.</li>
+  <li><b>＋ Paste a job</b> is a slim bar that opens into the full box.</li>
+ </ul>
+ <p>Tap the stars, "All ›", the chips and "＋ Paste a job". In All jobs › This week, a job older than 2 days shows how the closed-job check would look.</p>
+ <div class="demo"><button onclick="setEmpty(false)">Morning with matches</button><button onclick="setEmpty(true)">Quiet morning</button></div>
+</div>
+
+<script>
+let id=0;const J=(t,c,l,s,why,ago,o={})=>({id:++id,t,c,l,s,why,ago,...o});
+const jobs=[
+ J("Lead Data Engineer","ING","Amsterdam, Netherlands",88,"Matches 23 of 26 · missing: dbt","3h ago",{d:0}),
+ J("Senior Data Engineer","Adyen","Amsterdam, Netherlands",86,"Matches 24 of 27 · missing: Kafka","2d ago",{d:2,from:"Mon"}),
+ J("Azure Data Engineer","ABN AMRO","Amsterdam, Netherlands",82,"Matches 21 of 25 · missing: Terraform","5h ago",{d:0}),
+ J("Data Platform Engineer","Booking.com","Remote · EU",76,"Matches 17 of 23 · missing: Scala, Airflow","6h ago",{d:0}),
+ J("Azure Data Engineer","Flexton Inc.","Bengaluru, India",72,"Matches 18 of 25 · missing: Performance tuning","1d ago",{d:1}),
+ J("Databricks Engineer","Infosys","Chennai, India",78,"Matches 19 of 24 · missing: Unity Catalog","6d ago",{d:6,closed:true}),
+ J("Senior Associate-Data Engineer","Acuity Analytics","Bengaluru, India",64,"6 must-haves missing → capped at 64","1d ago",{d:1}),
+ J("Data Engineer","Picnic","Amsterdam, Netherlands",61,"Matches 15 of 22 · missing: Kotlin","7h ago",{d:0}),
+ J("Data Engineer","Euphoric Thought Technologies","Bengaluru, India",58,"Matches 16 of 19 · missing: Delta Lake","9h ago",{d:0}),
+ J("Lead Data Engineer","Rabobank","Utrecht, Netherlands",83,"Matches 22 of 26 · missing: dbt","5d ago",{d:5,saved:"Fri"})];
+const DAYN=["Today","Yesterday","Mon 21 Dec","Sun 20 Dec","Sat 19 Dec","Fri 18 Dec","Thu 17 Dec"];
+const saved=new Set(jobs.filter(j=>j.saved).map(j=>j.id)),gone=new Set();
+let screen="today",chip="all",when="today",pasteOpen=false,quiet=false;
+const live=()=>jobs.filter(j=>!gone.has(j.id));
+const ring=s=>`<div class="ring" style="--p:${s};--c:${s>=70?'#3ddc97':'#f5a623'}">${s}</div>`;
+function card(j){const on=saved.has(j.id);
+ return `<div class="card" style="${j.closed&&j.checked?'opacity:.55':''}"><button class="star ${on?'on':''}" data-save="${j.id}">${on?'★':'☆'}</button>
+ <div class="top">${ring(j.s)}<div><div class="t">${j.t}</div><div class="m">${j.c} · ${j.l}</div>
+ <div class="tags">${j.from?`<span class="tag d">from ${j.from}</span>`:''}${on&&screen==="all"&&chip==="saved"?`<span class="tag s">★ saved ${j.saved||'today'}</span>`:''}${j.closed&&j.checked?'<span class="tag x">Closed</span>':`<span class="tag">${j.ago}</span>`}</div></div></div>
+ <div class="why">✨ ${j.why}</div><div class="acts"><button class="b p" data-tailor="${j.id}">Check &amp; tailor</button><button class="b n" data-hide="${j.id}">${chip==="saved"&&screen==="all"?'Remove':'Not interested'}</button><button class="b">🚫</button></div></div>`;}
+function bar(){document.getElementById("bar").innerHTML=screen==="today"
+ ?`<span class="logo">HARI · CV</span><span class="ttl">Tailor</span><span class="icons"><span class="ic">🔔</span><span class="ic hs">HS</span></span>`
+ :`<span class="back" data-go="today">‹ Today</span><span class="ttl">All jobs</span><span class="icons"></span>`;}
+function render(){bar();let h="";const L=live();
+ if(screen==="today"){
+  const forYou=quiet?[]:L.filter(j=>j.s>=70&&j.d<=4&&!j.closed).sort((a,b)=>b.s-a.s).slice(0,5);
+  const total=quiet?58:L.filter(j=>j.d===0).length+58;
+  h+=`<div class="head"><h2>Today · <span>${forYou.length?forYou.length+" for you":"nothing new"}</span></h2><button class="see" data-go="all">All ${total} ›</button></div>`;
+  h+=`<div class="sub">Wed 23 Dec · ${saved.size} saved</div>`;
+  h+=forYou.length?forYou.map(card).join(""):`<div class="empty"><div>☕</div>No new jobs at 70+ this morning.<br>The next search runs tomorrow at 09:00.<br><button class="b" data-go="all">See all jobs ›</button></div>`;
+  h+=pasteOpen?`<div class="pbox"><textarea placeholder="Paste a LinkedIn post, a recruiter's message, an email or a full job description. English or Dutch."></textarea><div class="prow"><button class="b p" style="flex:2">✨ Check my fit</button><button class="b" data-paste>Close</button></div></div>`
+   :`<button class="paste" data-paste><span class="plus">＋</span>Paste a job</button>`;
+ } else {
+  const inWhen=L.filter(j=>when==="today"?j.d===0||j.from:j.d<=6);
+  const cnt={all:inWhen.length,top:inWhen.filter(j=>j.s>=80).length,mid:inWhen.filter(j=>j.s>=70&&j.s<80).length,low:inWhen.filter(j=>j.s<70).length,saved:saved.size};
+  h+=`<div class="chips">${[["all","All"],["top","80+"],["mid","70–79"],["low","Below 70"],["saved","★ Saved"]].map(([k,n])=>`<button class="chip ${chip===k?'on':''}" data-chip="${k}">${n}<i>${cnt[k]}</i></button>`).join("")}</div>`;
+  if(chip!=="saved")h+=`<div class="when"><button class="${when==='today'?'on':''}" data-when="today">Today</button><button class="${when==='week'?'on':''}" data-when="week">This week</button></div>`;
+  let list=chip==="saved"?L.filter(j=>saved.has(j.id)):inWhen.filter(j=>chip==="all"||(chip==="top"&&j.s>=80)||(chip==="mid"&&j.s>=70&&j.s<80)||(chip==="low"&&j.s<70));
+  list.sort((a,b)=>b.s-a.s);
+  if(!list.length)h+=`<div class="empty"><div>${chip==="saved"?"☆":"🔍"}</div>${chip==="saved"?"No saved jobs yet. Tap the star on any job to keep it here.":"Nothing here."}</div>`;
+  else if(when==="week"&&chip!=="saved"){const by={};list.forEach(j=>(by[j.d]=by[j.d]||[]).push(j));Object.keys(by).sort((a,b)=>a-b).forEach(d=>{h+=`<div class="day">${DAYN[d]} · ${by[d].length}</div>`+by[d].map(card).join("");});}
+  else h+=list.map(card).join("");
+ }
+ const sc=document.getElementById("scroll");sc.innerHTML=h;
+ const on=(sel,fn)=>document.querySelectorAll(sel).forEach(x=>x.onclick=()=>fn(x));
+ on("[data-go]",x=>{screen=x.dataset.go;render();sc.scrollTop=0;});
+ on("[data-chip]",x=>{chip=x.dataset.chip;render();});
+ on("[data-when]",x=>{when=x.dataset.when;render();});
+ on("[data-paste]",()=>{pasteOpen=!pasteOpen;render();});
+ on("[data-save]",x=>{const k=+x.dataset.save;if(saved.has(k)){saved.delete(k);toast("Removed from Saved");}else{saved.add(k);toast("★ Saved · find it in All jobs › Saved");}render();});
+ on("[data-hide]",x=>{const k=+x.dataset.hide;if(chip==="saved"&&screen==="all"){saved.delete(k);toast("Removed from Saved");}else{gone.add(k);saved.delete(k);toast("Hidden. The engine learns what you skip");}render();});
+ on("[data-tailor]",x=>{const j=jobs.find(a=>a.id==x.dataset.tailor);
+  if(j.d>=2){toast("Checking the job is still open…");setTimeout(()=>{if(j.closed){j.checked=true;toast("This job has closed on LinkedIn");render();setTimeout(()=>{gone.add(j.id);render();},1600);}else toast("Still open ✓ · opening the fit check");},900);}
+  else toast("Opening the fit check…");});
+}
+let tt;function toast(m){const t=document.getElementById("toast");t.textContent=m;t.classList.add("on");clearTimeout(tt);tt=setTimeout(()=>t.classList.remove("on"),1800);}
+function setEmpty(v){quiet=v;screen="today";render();}
+render();
+</script>
+</body></html>

@@ -73,6 +73,35 @@ export async function linkedinJob(id: string, meter: Meter): Promise<{ text: str
   const o = ((r.data && typeof r.data === "object" ? r.data : r) as Obj);
   return { text: description(o), applyUrl: str(o, "apply_url", "job_apply_link", "applyUrl") };
 }
+/** is a LinkedIn posting still open? One details call. "unknown" when the answer isn't clear */
+export async function linkedinOpen(id: string, meter: Meter): Promise<"open" | "closed" | "unknown"> {
+  let r: Obj;
+  try { r = await call("/linkedin/job", { job_id: id }, meter); }
+  catch (e) { if (e instanceof SerpentError && (e.code === "http_404" || e.code === "http_410")) return "closed"; throw e; }
+  return closedSignal((r.data && typeof r.data === "object" ? r.data : r) as Obj);
+}
+const CLOSED_TEXT = /no longer accepting applications|no longer available|job (has )?expired|position (has been )?filled|this job is closed|vacature is gesloten|niet langer beschikbaar/i;
+/** looks through a job response for a closed marker (field names differ between providers) */
+export function closedSignal(o: Obj): "open" | "closed" | "unknown" {
+  let verdict: "open" | "closed" | "unknown" = "unknown";
+  const walk = (v: unknown, k: string, d: number) => {
+    if (d > 3 || v === null || v === undefined || verdict === "closed") return;
+    if (typeof v === "boolean") {
+      if (/closed|expired|no_?longer|filled/i.test(k)) verdict = v ? "closed" : verdict === "unknown" ? "open" : verdict;
+      else if (/^(is_?)?(active|open|accepting|applications_?open|accepting_?applications)$/i.test(k)) verdict = v ? (verdict === "unknown" ? "open" : verdict) : "closed";
+      return;
+    }
+    if (typeof v === "string") {
+      if (/status|state/i.test(k) && /closed|expired|inactive|filled/i.test(v)) verdict = "closed";
+      else if (v.length < 300 && CLOSED_TEXT.test(v)) verdict = "closed";
+      return;
+    }
+    if (typeof v === "object") for (const [kk, vv] of Object.entries(v as Obj)) walk(vv, kk, d + 1);
+  };
+  walk(o, "", 0);
+  if (verdict === "unknown" && (str(o, "job_title", "title") || description(o).length > 200)) verdict = "open";
+  return verdict;
+}
 export async function careerSiteSearch(query: string, opt: { country?: string; remote?: boolean; datePosted: "past_day" | "past_3days" | "past_week"; num?: number }, meter: Meter): Promise<RawJob[]> {
   const r = await call("/jobs/search", { query, country: opt.country, remote: opt.remote ? "remote" : undefined, date_posted: opt.datePosted, num: opt.num ?? 20 }, meter);
   return rows(r).map((o) => ({

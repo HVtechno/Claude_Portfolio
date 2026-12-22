@@ -7,12 +7,12 @@ import { aiEnabled } from "../ai";
 import { loadEngine } from "../api";
 import { saveTerms } from "../store";
 import type { CvData } from "@/lib/cv/types";
-import { careerSiteSearch, linkedinJob, linkedinSearch, serpentEnabled, SERPENT_USD_PER_CALL, SerpentError, type Meter, type RawJob } from "./serpent";
+import { careerSiteSearch, closedSignal, linkedinJob, linkedinOpen, linkedinSearch, serpentEnabled, SERPENT_USD_PER_CALL, SerpentError, type Meter, type RawJob } from "./serpent";
 import { detectFeed, readFeed } from "./careers";
 import { sendPush } from "./push";
 import { amsNow, isPaused, toMinutes } from "./schedule";
 import {
-  addUsage, getFeedJob, getSettings, getUsage, listCompanies, pruneFeed, saveCompanies, saveFeedJobs, saveSettings, seenKeys,
+  addUsage, getFeedJob, getSettings, listSavedLite, patchJob, getUsage, listCompanies, pruneFeed, saveCompanies, saveFeedJobs, saveSettings, seenKeys,
   type FeedCompany, type FeedJob, type FeedSettings, type Region,
 } from "./store";
 
@@ -111,18 +111,17 @@ export function morningMessage(good: FeedJob[], s: FeedSettings) {
   const t = good[0], more = good.length - 1;
   const where = [t.company, city(t.location)].filter(Boolean).join(" · ");
   const top = s.topPicks && (t.score || 0) >= s.topScore;
-  const title = top
-    ? `⭐ ${t.score}% match: ${short(t.title)}`
-    : good.length === 1 ? `🎯 1 fresh job fits you today` : `🎯 ${good.length} fresh jobs fit you today`;
+  const others = more ? ` ${more} more ${more === 1 ? "job matches" : "jobs match"} your profile today.` : "";
+  const title = top ? `Top match: ${short(t.title)}` : good.length === 1 ? "1 new job matches your profile" : `${good.length} new jobs match your profile`;
   const body = top
-    ? `${where}${more ? ` · +${more} more at ${s.minScore}+` : ""}. Your tailored CV is one tap away ✨`
-    : `Best: ${short(t.title, 36)} at ${t.company || city(t.location)} (${t.score}%). Tap to check & tailor ✨`;
+    ? `${where} · ${t.score}% match.${others}`
+    : `${short(t.title, 40)}${t.company ? ` at ${t.company}` : ""} · ${t.score}% match${more ? `, and ${more} more` : ""}.`;
   return { title, body, url: `/cv/studio?job=${encodeURIComponent(t.id)}`, tag: "cv-feed-morning" };
 }
 export function instantMessage(t: FeedJob) {
   return {
-    title: `⚡ Just posted · ${t.score}% match`,
-    body: `${short(t.title)} · ${[t.company, city(t.location)].filter(Boolean).join(" · ")}. Be one of the first to apply 🚀`,
+    title: `New job: ${short(t.title)}`,
+    body: `${[t.company, city(t.location)].filter(Boolean).join(" · ")} · ${t.score}% match · posted today`,
     url: `/cv/studio?job=${encodeURIComponent(t.id)}`, tag: `cv-feed-${t.id}`,
   };
 }
@@ -297,6 +296,7 @@ export async function runFeed(kind: RunKind): Promise<RunSummary> {
     sum.serpentCalls = meter.calls; sum.serpentUsd = +(meter.calls * SERPENT_USD_PER_CALL).toFixed(4);
     await addUsage({ serpent_calls: meter.calls, serpent_usd: sum.serpentUsd, openai_usd: +sum.openaiUsd.toFixed(4) });
     await pruneFeed().catch(() => {});
+    if (kind === "morning") await checkSaved().catch((e) => console.error("[feed] saved check failed:", e));
 
     // 7) notification
     const good = rows.filter((r) => r.full && (r.score || 0) >= s.minScore).sort((a, b) => (b.score || 0) - (a.score || 0));
@@ -355,4 +355,46 @@ export async function scoreAll(ids: string[]): Promise<number> {
   const best = done.filter((j) => (j.score ?? 0) >= 60).sort((a, b) => (b.score ?? 0) - (a.score ?? 0)).slice(0, 5);
   for (const j of best) await scoreOne(j.id).catch(() => null);
   return done.filter((j) => j.score !== null).length;
+}
+
+// ---------------- is the job still open? ----------------
+const CLOSED_PAGE = /no longer accepting applications|no longer available|job (has )?expired|position (has been )?filled|this job is closed|vacature is gesloten|niet langer beschikbaar/i;
+/** company-site jobs: the page itself (404/410 or a "closed" notice). Never LinkedIn pages: those go through Serpent */
+async function pageOpen(url: string): Promise<"open" | "closed" | "unknown"> {
+  let u: URL; try { u = new URL(url); } catch { return "unknown"; }
+  if (!/^https?:$/.test(u.protocol) || /(^|\.)linkedin\.com$/i.test(u.hostname)) return "unknown";
+  const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), 10000);
+  try {
+    const res = await fetch(u, { redirect: "follow", cache: "no-store", signal: ctl.signal, headers: { Accept: "text/html,application/json" } });
+    if (res.status === 404 || res.status === 410) return "closed";
+    if (!res.ok) return "unknown";
+    const body = (await res.text()).slice(0, 60000);
+    if (/^\s*[{[]/.test(body)) { try { return closedSignal(JSON.parse(body)); } catch { /* not JSON */ } }
+    return CLOSED_PAGE.test(body) ? "closed" : "open";
+  } catch { return "unknown"; } finally { clearTimeout(t); }
+}
+/** check one saved job; records the answer on the job. LinkedIn costs one Serpent call */
+export async function checkJob(id: string): Promise<{ state: "open" | "closed" | "unknown"; job: FeedJob | null }> {
+  const j = await getFeedJob(id);
+  if (!j) return { state: "unknown", job: null };
+  let state: "open" | "closed" | "unknown" = "unknown";
+  const meter: Meter = { calls: 0 };
+  try {
+    if (j.source === "linkedin") {
+      const s = await getSettings(); const usage = await getUsage();
+      if (serpentEnabled() && usage.serpent_usd < s.serpentBudget) state = await linkedinOpen(id.replace(/^li:/, ""), meter);
+    } else if (j.url) state = await pageOpen(j.url);
+  } catch (e) { console.error("[feed] open check failed:", e); }
+  if (meter.calls) await addUsage({ serpent_calls: meter.calls, serpent_usd: meter.calls * SERPENT_USD_PER_CALL, openai_usd: 0 });
+  const now = new Date().toISOString();
+  const job = await patchJob(id, { checked_at: now, ...(state === "closed" ? { closed: j.closed || now } : state === "open" ? { closed: null } : {}) });
+  return { state, job };
+}
+/** morning run: re-check ★ Saved jobs older than 2 days; a closed one leaves Saved after 3 days */
+async function checkSaved() {
+  const now = Date.now();
+  const saved = await listSavedLite();
+  for (const j of saved) if (j.closed && now - Date.parse(j.closed) > 3 * 864e5) await patchJob(j.id, { saved: null });
+  const due = saved.filter((j) => !j.closed && now - Date.parse(j.found_at) > 2 * 864e5 && (!j.checked_at || now - Date.parse(j.checked_at) > 20 * 36e5)).slice(0, 20);
+  for (const j of due) await checkJob(j.id);
 }

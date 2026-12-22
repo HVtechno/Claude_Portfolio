@@ -43,6 +43,9 @@ export interface FeedJob {
   text: string; full: boolean;           // full description (exact score) or short one (quick score)
   score: number | null; verdict: string; ai: boolean; why: string; tags: string[];
   status: "new" | "seen" | "dismissed" | "tailored";
+  saved?: string | null;      // when ★ Saved (kept past the 30-day clean-up until tailored or removed)
+  closed?: string | null;     // when the posting was found closed
+  checked_at?: string | null; // last "is it still open?" check
   job: Job | null; match: Match | null; labels: Record<string, string>;
 }
 export interface FeedCompany { name: string; feed: "greenhouse" | "lever" | "ashby" | "recruitee" | "none"; board: string; found_at: string; checked_at: string | null; jobs: number; best: number; blocked: boolean }
@@ -97,14 +100,37 @@ export async function getFeedJob(id: string): Promise<FeedJob | null> {
 }
 /** Today's list without the heavy parts (full text, engine job, match): fast to load on the phone */
 export type FeedLite = Omit<FeedJob, "text" | "job" | "match" | "labels">;
-export async function listFeedLite(sinceIso: string): Promise<FeedLite[]> {
-  const F = ["id", "key", "found_at", "posted_at", "source", "via", "url", "title", "company", "location", "region", "full", "score", "verdict", "ai", "why", "tags", "status"];
+export async function listFeedLite(sinceIso: string, limit = 300): Promise<FeedLite[]> {
+  const F = ["id", "key", "found_at", "posted_at", "source", "via", "url", "title", "company", "location", "region", "full", "score", "verdict", "ai", "why", "tags", "status", "saved", "closed", "checked_at"];
   if (useSb()) {
     const sel = F.map((f) => `${f}:data->${f}`).join(",");
-    return (await sb(`cv_feed_jobs?select=${sel}&found_at=gte.${encodeURIComponent(sinceIso)}&status=neq.dismissed&order=found_at.desc&limit=300`)) || [];
+    return (await sb(`cv_feed_jobs?select=${sel}&found_at=gte.${encodeURIComponent(sinceIso)}&status=neq.dismissed&order=found_at.desc&limit=${limit}`)) || [];
   }
-  return (await readDb()).jobs.filter((j) => j.found_at >= sinceIso && j.status !== "dismissed")
-    .map(({ text, job, match, labels, ...r }) => { void text; void job; void match; void labels; return r; });
+  return (await readDb()).jobs.filter((j) => j.found_at >= sinceIso && j.status !== "dismissed").slice(0, limit).map(lite);
+}
+const lite = ({ text, job, match, labels, ...r }: FeedJob): FeedLite => { void text; void job; void match; void labels; return r; };
+/** ★ Saved jobs of any age (tailored ones drop out) */
+export async function listSavedLite(): Promise<FeedLite[]> {
+  if (useSb()) {
+    const F = ["id", "key", "found_at", "posted_at", "source", "via", "url", "title", "company", "location", "region", "full", "score", "verdict", "ai", "why", "tags", "status", "saved", "closed", "checked_at"];
+    const sel = F.map((f) => `${f}:data->${f}`).join(",");
+    return (await sb(`cv_feed_jobs?select=${sel}&data->>saved=not.is.null&status=in.(new,seen)&limit=200`)) || [];
+  }
+  return (await readDb()).jobs.filter((j) => j.saved && (j.status === "new" || j.status === "seen")).map(lite);
+}
+/** change a few fields of one saved job */
+export function patchJob(id: string, patch: Partial<FeedJob>) { return locked(() => _patchJob(id, patch)); }
+async function _patchJob(id: string, patch: Partial<FeedJob>): Promise<FeedJob | null> {
+  if (useSb()) {
+    const row = ((await sb(`cv_feed_jobs?id=eq.${encodeURIComponent(id)}&select=data`)) || [])[0];
+    if (!row) return null;
+    const data = { ...row.data, ...patch };
+    await sb(`cv_feed_jobs?id=eq.${encodeURIComponent(id)}`, { method: "PATCH", body: JSON.stringify({ data }) });
+    return data;
+  }
+  const db = await readDb(); const j = db.jobs.find((x) => x.id === id);
+  if (!j) return null;
+  Object.assign(j, patch); await writeDb(db); return j;
 }
 export async function listFeed(days = 7): Promise<FeedJob[]> {
   const since = new Date(Date.now() - days * 864e5).toISOString();
@@ -117,6 +143,8 @@ export async function seenKeys(): Promise<{ ids: Set<string>; keys: Set<string> 
   const rows: { id: string; key: string }[] = useSb()
     ? (await sb(`cv_feed_jobs?select=id,key&found_at=gte.${encodeURIComponent(since)}&limit=5000`)) || []
     : (await readDb()).jobs.filter((j) => j.found_at >= since);
+  // ★ Saved jobs count as seen whatever their age, so a new search never overwrites them
+  for (const j of await listSavedLite().catch(() => [] as FeedLite[])) rows.push({ id: j.id, key: j.key });
   return { ids: new Set(rows.map((r) => r.id)), keys: new Set(rows.map((r) => r.key)) };
 }
 export function saveFeedJobs(jobs: FeedJob[]) { return locked(() => _saveFeedJobs(jobs)); }
@@ -142,8 +170,9 @@ async function _setJobStatus(id: string, status: FeedJob["status"]) {
 export function pruneFeed() { return locked(() => _pruneFeed()); }
 async function _pruneFeed() {
   const before = new Date(Date.now() - 30 * 864e5).toISOString();
-  if (useSb()) { await sb(`cv_feed_jobs?found_at=lt.${encodeURIComponent(before)}`, { method: "DELETE" }); return; }
-  const db = await readDb(); db.jobs = db.jobs.filter((j) => j.found_at >= before); await writeDb(db);
+  // older than 30 days goes, except ★ Saved jobs you haven't tailored or removed yet
+  if (useSb()) { await sb(`cv_feed_jobs?found_at=lt.${encodeURIComponent(before)}&or=(data->>saved.is.null,status.in.(tailored,dismissed))`, { method: "DELETE" }); return; }
+  const db = await readDb(); db.jobs = db.jobs.filter((j) => j.found_at >= before || (!!j.saved && (j.status === "new" || j.status === "seen"))); await writeDb(db);
 }
 
 // ---- companies the engine found
