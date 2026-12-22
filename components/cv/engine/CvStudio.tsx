@@ -8,12 +8,12 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { CvData, CvJob } from "@/lib/cv/types";
 import type { Fact, GapItem, Job, LearnedTerm, Letter, LetterType, Match, Remembered } from "@/lib/cv/engine";
 import type { Application } from "@/lib/cv/engine/store";
-import type { FeedCompany, FeedJob, FeedSettings, FeedUsage, Region } from "@/lib/cv/engine/feed/store";
+import type { FeedCompany, FeedJob, FeedSettings, FeedUsage } from "@/lib/cv/engine/feed/store";
 
 type Tab = "tailor" | "skills" | "insights" | "cv";
 type Screen = "paste" | "fit" | "gaps" | "review" | "cv" | "letter" | "feed" | "companies" | "fjob";
 interface FeedState {
-  settings: FeedSettings; roles: string[]; jobs: FeedJob[]; usage: FeedUsage; running: boolean;
+  settings: FeedSettings; roles: string[]; jobs: FeedJob[]; usage: FeedUsage; running: boolean; countries: Record<string, string>;
   companies: { found: number; withFeed: number }; schedule: { ready: boolean; jobs: { jobname: string; schedule: string }[] };
   ready: { serpent: boolean; push: boolean; devices: number; publicKey: string };
   scheduleResult?: { ok: boolean; note?: string } | null;
@@ -86,6 +86,8 @@ export default function CvStudio() {
     if (typeof window === "undefined" || !("serviceWorker" in navigator) || !("Notification" in window) || Notification.permission !== "granted") return;
     navigator.serviceWorker.register("/cv/studio/sw.js", { scope: "/cv/studio/" }).then((r) => r.pushManager?.getSubscription()).then((sub) => setPushOn(!!sub)).catch(() => {});
   }, []);
+  // back from a job opened from Today: empty the paste box again
+  useEffect(() => { if (screen === "paste" && fit?.feed) { setJd(""); setFit(null); } }, [screen]); // eslint-disable-line react-hooks/exhaustive-deps
   // opening the Studio clears the badge on the app icon
   useEffect(() => { if (tab === "tailor" && screen === "paste") (navigator as Navigator & { clearAppBadge?: () => Promise<void> }).clearAppBadge?.().catch(() => {}); }, [tab, screen]);
   useEffect(() => { if ((tab === "skills" || tab === "insights") && !graph) loadGraph(); }, [tab]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -147,9 +149,25 @@ export default function CvStudio() {
       else if (msg) toast(msg);
     } catch (e) { fail(e); loadFeed(); }
   }
-  function openFeedJob(j: FeedJob) {
+  /** "Get score": fetch the description now and score it (about a second) */
+  async function scoreFeedJob(j: FeedJob): Promise<FeedJob | null> {
+    setBusy(["Reading the full job post", "Scoring it against your career graph"]);
+    try {
+      const r = await api<{ job: FeedJob }>("/api/cv/engine/feed", "PATCH", { action: "score", id: j.id });
+      setBusy(null);
+      setFeed((f) => (f ? { ...f, jobs: f.jobs.map((x) => (x.id === j.id ? r.job : x)) } : f));
+      return r.job;
+    } catch (e) { setBusy(null); fail(e); return null; }
+  }
+  async function openFeedJob(j0: FeedJob) {
+    let j = j0;
     if (j.status === "new") api("/api/cv/engine/feed", "PATCH", { action: "seen", id: j.id }).catch(() => {});
-    if (!j.full || !j.job || !j.match) { setFeedJob(j); go("fjob"); return; }
+    if (!j.full || !j.job || !j.match) {
+      const r = await scoreFeedJob(j);
+      if (r) j = r;
+      if (!j.full || !j.job || !j.match) { setFeedJob(j); go("fjob"); return; }
+      toast(`Scored ${j.score}`);
+    }
     setFit({ job: j.job, match: j.match, labels: j.labels, feed: { id: j.id, via: j.via, url: j.url } });
     setJd(`${j.title}\n${j.company}\n${j.location}\n\n${j.text}`);
     setApp(null); setGraph(null); setGapsData(null); setGapAns({}); setSessionFacts([]); setShots([]); setLastRead("");
@@ -531,7 +549,7 @@ export default function CvStudio() {
           <div style={{ display: "flex", flexWrap: "wrap", gap: 5, marginTop: 8 }}>
             {sc !== null && sc >= fs.topScore && fs.topPicks && <span className="badge b-ok">⭐ top pick</span>}
             {j.via && <span className="badge b-mut">via {j.via}</span>}
-            {j.full ? <span className="badge b-ok">full text</span> : <span className="badge b-warn">{sc === null ? "needs the full text" : "quick score"}</span>}
+            {j.full ? <span className="badge b-ok">full text</span> : <span className="badge b-warn">{sc === null ? "tap Get score" : "quick score"}</span>}
             {j.tags.includes("visa") && <span className="badge b-warn">visa needed?</span>}
             {j.tags.includes("dutch") && <span className="badge b-rel">Dutch posting</span>}
             {(j.posted_at || j.found_at) && <span className="badge b-mut">{ago(j.posted_at || j.found_at)}</span>}
@@ -539,11 +557,11 @@ export default function CvStudio() {
           </div>
         </div>
       </div>
-      {j.why && <div className="small" style={{ color: "#d7d0f5", marginTop: 10 }}>✨ {j.why}</div>}
-      <div className="row" style={{ marginTop: 12, gap: 8 }}>
-        <button className="btn sm primary grow" onClick={() => openFeedJob(j)}>{j.full ? "Check & tailor" : "Get the full score"}</button>
+      {j.why && sc !== null && <div className="small" style={{ color: "#d7d0f5", marginTop: 10 }}>✨ {j.why}</div>}
+      <div className="facts">
+        <button className="btn sm primary grow" onClick={() => openFeedJob(j)}>{j.full && j.match ? "Check & tailor" : "Get score"}</button>
         <button className="btn sm" onClick={() => dismissFeed(j)}>Not interested</button>
-        <button className="btn sm" aria-label="Not this company" title="Not this company" onClick={() => blockCompany(j)}>🏢✕</button>
+        <button className="btn sm ico" aria-label="Hide this company" title="Hide all jobs from this company" onClick={() => blockCompany(j)}>🚫</button>
       </div>
     </div>;
   }
@@ -551,7 +569,7 @@ export default function CvStudio() {
     if (!feed) return null;
     const fs = feed.settings;
     if (!fs.enabled) return <button className="card row" style={{ width: "100%", textAlign: "left" }} onClick={() => go("feed")}>
-      <span style={{ fontSize: 22 }}>🔔</span><div className="grow"><div className="small" style={{ fontWeight: 600 }}>Best-matching jobs every morning</div><div className="xs muted">LinkedIn and company sites in NL, India, UK and US, scored against your CV</div></div><span className="muted">Set up ›</span></button>;
+      <span style={{ fontSize: 22 }}>🔔</span><div className="grow"><div className="small" style={{ fontWeight: 600 }}>Best-matching jobs every morning</div><div className="xs muted">New LinkedIn and company-site jobs from the last 24 hours, scored against your CV</div></div><span className="muted">Set up ›</span></button>;
     const today = new Date().toDateString();
     const live = feed.jobs.filter((j) => j.status !== "dismissed" && j.status !== "tailored");
     const good = live.filter((j) => (j.score ?? 0) >= fs.minScore).sort((a, b) => (b.score ?? 0) - (a.score ?? 0));
@@ -570,7 +588,7 @@ export default function CvStudio() {
       {good.slice(0, 10).map(FeedCard)}
       {(more.length > 0 || waiting.length > 0) && <div className="row" style={{ gap: 8, marginBottom: 8 }}>
         {more.length > 0 && <button className="btn sm grow" onClick={() => setFeedMore(feedMore === "more" ? "" : "more")}>{feedMore === "more" ? "Hide" : "Show"} {more.length} more (70–{fs.minScore - 1})</button>}
-        {waiting.length > 0 && <button className="btn sm grow" onClick={() => setFeedMore(feedMore === "waiting" ? "" : "waiting")}>{waiting.length} need the full text</button>}
+        {waiting.length > 0 && <button className="btn sm grow" onClick={() => setFeedMore(feedMore === "waiting" ? "" : "waiting")}>{waiting.length} not scored yet</button>}
       </div>}
       {feedMore === "more" && more.slice(0, 15).map(FeedCard)}
       {feedMore === "waiting" && waiting.slice(0, 15).map(FeedCard)}
@@ -600,7 +618,24 @@ export default function CvStudio() {
     const missing = [!feed.ready.serpent && "SERPENT_API_KEY", !feed.ready.push && "VAPID keys", !feed.schedule.ready && "Supabase scheduler (supabase/cv_engine_feed.sql)"].filter(Boolean);
     const sched = feed.schedule.jobs.find((x) => x.jobname === "cv-feed-morning");
     const meter = (used: number, max: number, color: string) => <div style={{ height: 6, borderRadius: 6, background: "rgba(255,255,255,.08)", margin: "7px 0 4px", overflow: "hidden" }}><i style={{ display: "block", height: "100%", width: `${Math.min(100, max ? (used / max) * 100 : 0)}%`, background: color }} /></div>;
-    const REG: [Region, string][] = [["nl", "🇳🇱 Netherlands"], ["in", "🇮🇳 India"], ["gb", "🇬🇧 UK"], ["us", "🇺🇸 US"], ["remote", "🌍 Remote"]];
+    const FLAG: Record<string, string> = { nl: "🇳🇱", in: "🇮🇳", gb: "🇬🇧", us: "🇺🇸", remote: "🌍", de: "🇩🇪", be: "🇧🇪", fr: "🇫🇷", ie: "🇮🇪", ch: "🇨🇭", es: "🇪🇸", pt: "🇵🇹", it: "🇮🇹", pl: "🇵🇱", se: "🇸🇪", dk: "🇩🇰", no: "🇳🇴", fi: "🇫🇮", at: "🇦🇹", cz: "🇨🇿", lu: "🇱🇺", ae: "🇦🇪", sa: "🇸🇦", qa: "🇶🇦", sg: "🇸🇬", my: "🇲🇾", ca: "🇨🇦", au: "🇦🇺", nz: "🇳🇿", jp: "🇯🇵" };
+    const nameOf = (c: string) => c === "remote" ? "Remote" : c === "gb" ? "UK" : c === "us" ? "US" : feed.countries[c] || fs.customRegions.find((x) => x.code === c)?.name || c;
+    const ALIAS: Record<string, string> = { uk: "gb", "great britain": "gb", england: "gb", usa: "us", america: "us", "united states of america": "us", holland: "nl", uae: "ae", dubai: "ae", remote: "remote", "remote (europe)": "remote" };
+    const prio = (c: string) => (fs.regionPrio[c] === "main" ? "main" : "optional");
+    const setPrio = (c: string, v: "main" | "optional") => saveFeed({ regionPrio: { ...fs.regionPrio, [c]: v } });
+    const delRegion = (c: string) => saveFeed({ regions: fs.regions.filter((x) => x !== c), customRegions: fs.customRegions.filter((x) => x.code !== c) }, `${nameOf(c)} removed`);
+    const addCountry = (raw: string) => {
+      const n = raw.trim(); if (!n) return;
+      const low = n.toLowerCase();
+      const hitCode = ALIAS[low] || Object.entries(feed.countries).find(([k, v]) => v.toLowerCase() === low || k === low)?.[0];
+      const code = hitCode || `x-${low.replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 30)}`;
+      const name = hitCode === "remote" ? "Remote" : hitCode ? feed.countries[hitCode] || n : n;
+      if (fs.regions.includes(code)) return toast(`${name} is already in the list`);
+      saveFeed({ customRegions: hitCode ? fs.customRegions : [...fs.customRegions, { code, name }],
+        regions: [...fs.regions, code], regionPrio: { ...fs.regionPrio, [code]: fs.regionPrio[code] || "optional" } }, `Added ${name}`);
+    };
+    const roles = fs.roles.filter((r) => !fs.rolesOff.includes(r));
+    const setRoles = (next: string[], msg?: string) => saveFeed({ roles: next, rolesOff: [] }, msg);
     return <>
       <div className="card row"><div className="grow"><div style={{ fontWeight: 700 }}>Job search mode</div>
         <div className="xs muted">{!fs.enabled ? "Off · nothing is scheduled, nothing runs, no cost" : paused ? `Paused until ${new Date(fs.pausedUntil as string).toLocaleDateString()}` : `On · searches every morning at ${fs.time}${fs.daytime ? ", and every 3 hours for 90+" : ""}`}</div></div>
@@ -649,13 +684,38 @@ export default function CvStudio() {
           <div key={k} className="li"><div className="grow"><div className="small" style={{ fontWeight: 600 }}>{t}</div><div className="xs muted">{d}</div></div>{sw(fs.sources[k], () => saveFeed({ sources: { ...fs.sources, [k]: !fs.sources[k] } }), t)}</div>)}
       </div>
       <div className="sec">Regions</div>
-      <div className="card"><div className="chips" style={{ flexWrap: "wrap" }}>{REG.map(([r, l]) => <button key={r} className={`chip ${fs.regions.includes(r) ? "on" : ""}`} onClick={() => saveFeed({ regions: fs.regions.includes(r) ? fs.regions.filter((x) => x !== r) : [...fs.regions, r] })}>{l}</button>)}</div>
-        <div className="xs muted" style={{ marginTop: 10 }}>UK and US jobs that ask for the right to work there get a “visa needed?” label. They aren&apos;t hidden.</div></div>
-      <div className="sec" style={{ display: "flex", justifyContent: "space-between" }}>Roles it searches for <span className="xs" style={{ textTransform: "none", letterSpacing: 0 }}>from your CV</span></div>
-      <div className="card"><div className="chips" style={{ flexWrap: "wrap" }}>
-        {fs.roles.map((r) => <button key={r} className={`chip ${fs.rolesOff.includes(r) ? "" : "on"}`} onClick={() => saveFeed({ rolesOff: fs.rolesOff.includes(r) ? fs.rolesOff.filter((x) => x !== r) : [...fs.rolesOff, r] })}>{r}</button>)}
-        <button className="chip" onClick={() => openSheet(<EditText title="Add a role" value="" note="A job title to search for, e.g. “Analytics Engineer”." onSave={(v) => { close(); const t = v.trim(); if (t) saveFeed({ roles: [...fs.roles, t] }, `Added “${t}”`); }} />)}>＋ Add</button>
-      </div><div className="xs muted" style={{ marginTop: 10 }}>The first two active roles are searched in every region each morning. Tap one to turn it off.</div></div>
+      <div className="list">
+        {!fs.regions.length && <div className="li small muted">No countries: nothing is searched until you add one.</div>}
+        {fs.regions.map((c) => <div key={c} className="li">
+          <div className="grow small" style={{ fontWeight: 600, minWidth: 0 }}>{FLAG[c] || "📍"} {nameOf(c)}</div>
+          <div className="seg">{(["main", "optional"] as const).map((v) => <button key={v} className={prio(c) === v ? "on" : ""} onClick={() => setPrio(c, v)}>{v === "main" ? "Main" : "Optional"}</button>)}</div>
+          <button className="del" aria-label={`Remove ${nameOf(c)}`} onClick={() => delRegion(c)}>🗑</button>
+        </div>)}
+        <div className="li"><button className="btn sm grow" onClick={() => openSheet(<EditText title="Add a country" value="" note="Type a country: Germany, Ireland, UK, US, UAE, Singapore, Canada… or “Remote”. It starts as Optional." onSave={(v) => { close(); addCountry(v); }} />)}>＋ Add country</button></div>
+      </div>
+      <div className="xs muted" style={{ margin: "-4px 4px 12px" }}>Main: searched with your first two roles and your skills. Optional: your first role and first skill. Only jobs posted in the last 24 hours. UK and US jobs that ask for the right to work there get a “visa needed?” label.</div>
+      <div className="sec">Roles it searches for</div>
+      <div className="list">
+        {!roles.length && <div className="li small muted">No roles yet: add at least one.</div>}
+        {roles.map((r, i) => <div key={r} className="li">
+          <div className="grow small" style={{ fontWeight: 600, minWidth: 0 }}>{r}{i < 2 && <span className="badge b-ok" style={{ marginLeft: 6 }}>{i === 0 ? "1st" : "2nd"}</span>}</div>
+          {i > 0 && <button className="del" aria-label={`Move ${r} up`} onClick={() => { const n = [...roles]; [n[i - 1], n[i]] = [n[i], n[i - 1]]; setRoles(n); }}>↑</button>}
+          <button className="del" aria-label={`Remove ${r}`} onClick={() => setRoles(roles.filter((x) => x !== r), `“${r}” removed`)}>🗑</button>
+        </div>)}
+        <div className="li"><button className="btn sm grow" onClick={() => openSheet(<EditText title="Add a role" value="" note="A job title to search for, e.g. “Analytics Engineer” or “Data Architect”." onSave={(v) => { close(); const t = v.trim(); if (t && !roles.some((x) => x.toLowerCase() === t.toLowerCase())) setRoles([...roles, t], `Added “${t}”`); }} />)}>＋ Add role</button></div>
+      </div>
+      <div className="xs muted" style={{ margin: "-4px 4px 12px" }}>The 1st and 2nd roles are searched in your Main countries, the 1st in Optional ones. ↑ changes the order.</div>
+      <div className="sec">Skills it searches for</div>
+      <div className="list">
+        {!fs.skills.length && <div className="li small muted">None yet. Add a skill to also find jobs that ask for it, e.g. Databricks or Python.</div>}
+        {fs.skills.map((k, i) => <div key={k} className="li">
+          <div className="grow small" style={{ fontWeight: 600 }}>{k}{i >= 3 && <span className="xs muted" style={{ fontWeight: 400 }}> · not searched (max 3)</span>}</div>
+          {i > 0 && <button className="del" aria-label={`Move ${k} up`} onClick={() => { const n = [...fs.skills]; [n[i - 1], n[i]] = [n[i], n[i - 1]]; saveFeed({ skills: n }); }}>↑</button>}
+          <button className="del" aria-label={`Remove ${k}`} onClick={() => saveFeed({ skills: fs.skills.filter((x) => x !== k) }, `“${k}” removed`)}>🗑</button>
+        </div>)}
+        <div className="li"><button className="btn sm grow" onClick={() => openSheet(<EditText title="Add a skill" value="" note="A skill or tool, e.g. Databricks, Python, Microsoft Fabric. Only jobs with a data, BI or cloud title are kept." onSave={(v) => { close(); const t = v.trim(); if (t && !fs.skills.some((x) => x.toLowerCase() === t.toLowerCase())) saveFeed({ skills: [...fs.skills, t] }, `Added “${t}”`); }} />)}>＋ Add skill</button></div>
+      </div>
+      <div className="xs muted" style={{ margin: "-4px 4px 12px" }}>The first 3 skills are searched in Main countries and the 1st in Optional ones. Each search is one Serpent call.</div>
       <button className="btn full" style={{ marginTop: 4 }} onClick={() => { setFeedCos(null); loadCompanies(); go("companies"); }}>🏢 Companies the engine found · {feed.companies.found}</button>
     </>;
   }

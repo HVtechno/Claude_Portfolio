@@ -4,7 +4,9 @@ import { promises as fs } from "fs";
 import path from "path";
 import type { Job, Match } from "../index";
 
-export type Region = "nl" | "in" | "gb" | "us" | "remote";
+/** "nl", "in", "gb", "us", "remote", or any country you add ("de", "ae", …; unknown ones as "x-<name>") */
+export type Region = string;
+export interface CustomRegion { code: string; name: string }
 export interface FeedSettings {
   enabled: boolean;
   pausedUntil: string | null;   // ISO date; the schedule is removed while paused and comes back by itself
@@ -12,9 +14,12 @@ export interface FeedSettings {
   minScore: number;             // shown in Today + counted in the morning notification
   topScore: number;             // "top pick" (and daytime alert, when on)
   morningPush: boolean; topPicks: boolean; daytime: boolean; badge: boolean;
-  regions: Region[];
+  regions: Region[];             // active regions
+  regionPrio: Record<string, "main" | "optional">; // main: searched with 2 roles; optional: 1 role
+  customRegions: CustomRegion[];  // countries you added
   roles: string[];              // searched role titles (filled from your CV the first time)
-  rolesOff: string[];
+  rolesOff: string[];           // (older versions turned roles off; now roles are simply deleted)
+  skills: string[];             // skills to search by too (e.g. "Databricks"); jobs must still have a data/BI/cloud title
   sources: { linkedin: boolean; careers: boolean; feeds: boolean };
   serpentBudget: number; openaiBudget: number; // USD per month; the search stops for the month when reached
   lastMorning?: string;         // YYYY-MM-DD (Amsterdam) of the last morning run
@@ -23,7 +28,8 @@ export interface FeedSettings {
 export const DEFAULT_SETTINGS: FeedSettings = {
   enabled: false, pausedUntil: null, time: "07:30", minScore: 80, topScore: 90,
   morningPush: true, topPicks: true, daytime: false, badge: true,
-  regions: ["nl", "in", "gb", "us", "remote"], roles: [], rolesOff: [],
+  regions: ["nl", "in", "remote", "gb", "us"], regionPrio: { nl: "main", in: "main", remote: "main", gb: "optional", us: "optional" }, customRegions: [],
+  roles: [], rolesOff: [], skills: [],
   sources: { linkedin: true, careers: true, feeds: true }, serpentBudget: 3, openaiBudget: 3,
 };
 
@@ -68,7 +74,7 @@ export async function getSettings(): Promise<FeedSettings> {
   let s: Partial<FeedSettings> | undefined;
   if (useSb()) s = ((await sb("cv_feed_settings?id=eq.1&select=data")) || [])[0]?.data;
   else s = (await readDb()).settings;
-  return { ...DEFAULT_SETTINGS, ...(s || {}), sources: { ...DEFAULT_SETTINGS.sources, ...(s?.sources || {}) } };
+  return { ...DEFAULT_SETTINGS, ...(s || {}), sources: { ...DEFAULT_SETTINGS.sources, ...(s?.sources || {}) }, regionPrio: { ...DEFAULT_SETTINGS.regionPrio, ...(s?.regionPrio || {}) } };
 }
 export async function saveSettings(s: FeedSettings) {
   if (useSb()) { await sb("cv_feed_settings", { method: "POST", headers: UPSERT, body: JSON.stringify([{ id: 1, data: s, updated_at: new Date().toISOString() }]) }); return; }
@@ -76,6 +82,10 @@ export async function saveSettings(s: FeedSettings) {
 }
 
 // ---- jobs
+export async function getFeedJob(id: string): Promise<FeedJob | null> {
+  if (useSb()) return ((await sb(`cv_feed_jobs?id=eq.${encodeURIComponent(id)}&select=data`)) || [])[0]?.data || null;
+  return (await readDb()).jobs.find((j) => j.id === id) || null;
+}
 export async function listFeed(days = 7): Promise<FeedJob[]> {
   const since = new Date(Date.now() - days * 864e5).toISOString();
   if (useSb()) return ((await sb(`cv_feed_jobs?select=data&found_at=gte.${encodeURIComponent(since)}&order=found_at.desc&limit=400`)) || []).map((r: { data: FeedJob }) => r.data);

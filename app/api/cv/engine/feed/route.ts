@@ -5,7 +5,7 @@ import { NextResponse } from "next/server";
 import { isAuthed } from "@/lib/cv/auth";
 import { getPublished } from "@/lib/cv/store";
 import { bad, deny, readJson } from "@/lib/cv/engine/api";
-import { activeRoles, defaultRoles, isRunning } from "@/lib/cv/engine/feed/run";
+import { COUNTRIES, activeRoles, defaultRoles, isRunning, scoreOne } from "@/lib/cv/engine/feed/run";
 import { applySchedule, currentSchedule, siteUrlOf } from "@/lib/cv/engine/feed/schedule";
 import { pushEnabled, vapidPublicKey } from "@/lib/cv/engine/feed/push";
 import { serpentEnabled } from "@/lib/cv/engine/feed/serpent";
@@ -16,18 +16,18 @@ import {
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-const REGIONS: Region[] = ["nl", "in", "gb", "us", "remote"];
+const CODE = /^(remote|[a-z]{2}|x-[a-z0-9-]{2,30})$/;
 const num = (v: unknown, lo: number, hi: number, d: number) => (typeof v === "number" && Number.isFinite(v) ? Math.min(hi, Math.max(lo, Math.round(v * 100) / 100)) : d);
 
 async function state() {
   const s = await getSettings();
   if (!s.roles.length) { s.roles = defaultRoles(await getPublished()); await saveSettings(s).catch(() => {}); }
   const [jobs, usage, companies, sched, subs] = await Promise.all([
-    listFeed(3), getUsage(), listCompanies().catch(() => []), currentSchedule(), listSubs().catch(() => []),
+    listFeed(1), getUsage(), listCompanies().catch(() => []), currentSchedule(), listSubs().catch(() => []),
   ]);
   const list = jobs.filter((j) => j.status !== "dismissed").map((j) => ({ ...j, text: j.text.slice(0, 15000) }));
   return {
-    settings: s, roles: activeRoles(s), jobs: list, usage,
+    settings: s, roles: activeRoles(s), jobs: list, usage, countries: Object.fromEntries(Object.entries(COUNTRIES).map(([k, v]) => [k, v.name])),
     companies: { found: companies.length, withFeed: companies.filter((c) => c.feed !== "none").length },
     schedule: sched, running: isRunning(),
     ready: { serpent: serpentEnabled(), push: pushEnabled(), devices: subs.length, publicKey: vapidPublicKey() },
@@ -59,6 +59,10 @@ export async function PATCH(req: Request) {
       for (const id of ids) await setJobStatus(id, st);
       return NextResponse.json({ ok: true });
     }
+    if (b.action === "score" && typeof b.id === "string") {
+      const j = await scoreOne(b.id);
+      return j ? NextResponse.json({ job: j }) : bad("not_found", 404);
+    }
     if (b.action === "block" && typeof b.company === "string") {
       const cs = await listCompanies();
       const c = cs.find((x) => x.name.toLowerCase() === String(b.company).toLowerCase())
@@ -80,8 +84,14 @@ export async function PATCH(req: Request) {
         topPicks: typeof p.topPicks === "boolean" ? p.topPicks : cur.topPicks,
         daytime: typeof p.daytime === "boolean" ? p.daytime : cur.daytime,
         badge: typeof p.badge === "boolean" ? p.badge : cur.badge,
-        regions: Array.isArray(p.regions) ? REGIONS.filter((r) => (p.regions as string[]).includes(r)) : cur.regions,
+        regions: Array.isArray(p.regions) ? [...new Set((p.regions as unknown[]).filter((r): r is Region => typeof r === "string" && CODE.test(r)))].slice(0, 20) : cur.regions,
+        regionPrio: p.regionPrio && typeof p.regionPrio === "object"
+          ? Object.fromEntries(Object.entries(p.regionPrio).filter(([k, v]) => CODE.test(k) && (v === "main" || v === "optional")).slice(0, 30)) as FeedSettings["regionPrio"] : cur.regionPrio,
+        customRegions: Array.isArray(p.customRegions)
+          ? (p.customRegions as { code?: unknown; name?: unknown }[]).filter((c) => typeof c?.code === "string" && CODE.test(c.code) && typeof c.name === "string" && c.name.trim().length >= 2)
+            .map((c) => ({ code: c.code as string, name: (c.name as string).trim().slice(0, 40) })).slice(0, 15) : cur.customRegions,
         roles: Array.isArray(p.roles) ? [...new Set((p.roles as unknown[]).filter((r): r is string => typeof r === "string").map((r) => r.trim().slice(0, 60)).filter(Boolean))].slice(0, 8) : cur.roles,
+        skills: Array.isArray(p.skills) ? [...new Set((p.skills as unknown[]).filter((r): r is string => typeof r === "string").map((r) => r.trim().slice(0, 40)).filter(Boolean))].slice(0, 8) : cur.skills,
         rolesOff: Array.isArray(p.rolesOff) ? (p.rolesOff as unknown[]).filter((r): r is string => typeof r === "string").slice(0, 8) : cur.rolesOff,
         sources: p.sources && typeof p.sources === "object" ? { ...cur.sources, ...Object.fromEntries(Object.entries(p.sources).filter(([k, v]) => k in cur.sources && typeof v === "boolean")) } : cur.sources,
         serpentBudget: num(p.serpentBudget, 0, 50, cur.serpentBudget), openaiBudget: num(p.openaiBudget, 0, 50, cur.openaiBudget),

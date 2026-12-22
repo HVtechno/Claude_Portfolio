@@ -12,21 +12,54 @@ import { detectFeed, readFeed } from "./careers";
 import { sendPush } from "./push";
 import { amsNow, isPaused, toMinutes } from "./schedule";
 import {
-  addUsage, getSettings, getUsage, listCompanies, pruneFeed, saveCompanies, saveFeedJobs, saveSettings, seenKeys,
+  addUsage, getFeedJob, getSettings, getUsage, listCompanies, pruneFeed, saveCompanies, saveFeedJobs, saveSettings, seenKeys,
   type FeedCompany, type FeedJob, type FeedSettings, type Region,
 } from "./store";
 
 export type RunKind = "morning" | "day" | "manual";
 export interface RunSummary { ran: boolean; reason?: string; checked: number; added: number; good: number; serpentCalls: number; serpentUsd: number; openaiUsd: number; notes: string[] }
 
-const LOC: Record<Region, string> = { nl: "Netherlands", in: "India", gb: "United Kingdom", us: "United States", remote: "Europe" };
-const REGION_RE: [Region, RegExp][] = [
-  ["nl", /netherlands|nederland|amsterdam|rotterdam|utrecht|den haag|the hague|eindhoven|leiden|haarlem|amstelveen|delft|\bnl\b/i],
-  ["in", /india|bengaluru|bangalore|chennai|hyderabad|pune|mumbai|delhi|gurgaon|gurugram|noida|kolkata|kochi|coimbatore/i],
-  ["gb", /united kingdom|\buk\b|england|scotland|wales|london|manchester|edinburgh|birmingham|cambridge|bristol/i],
-  ["us", /united states|\busa\b|\bus\b|new york|california|texas|seattle|boston|chicago|atlanta|, [A-Z]{2}\b/],
-  ["remote", /remote|anywhere|work from home/i],
-];
+/** countries the search knows: LinkedIn location name + words that identify a job's location */
+export const COUNTRIES: Record<string, { name: string; re: RegExp }> = {
+  nl: { name: "Netherlands", re: /netherlands|nederland|amsterdam|rotterdam|utrecht|den haag|the hague|eindhoven|leiden|haarlem|amstelveen|delft|\bnl\b/i },
+  in: { name: "India", re: /india|bengaluru|bangalore|chennai|hyderabad|pune|mumbai|delhi|gurgaon|gurugram|noida|kolkata|kochi|coimbatore/i },
+  gb: { name: "United Kingdom", re: /united kingdom|\buk\b|england|scotland|wales|london|manchester|edinburgh|birmingham|cambridge|bristol/i },
+  us: { name: "United States", re: /united states|\busa\b|new york|california|texas|seattle|boston|chicago|atlanta/i },
+  de: { name: "Germany", re: /germany|deutschland|berlin|munich|münchen|hamburg|frankfurt|cologne|köln|stuttgart|düsseldorf/i },
+  be: { name: "Belgium", re: /belgium|belgië|belgique|brussels|antwerp|ghent|leuven/i },
+  fr: { name: "France", re: /france|paris|lyon|toulouse|lille/i },
+  ie: { name: "Ireland", re: /ireland|dublin|cork|galway/i },
+  ch: { name: "Switzerland", re: /switzerland|zurich|zürich|geneva|basel|bern|lausanne/i },
+  es: { name: "Spain", re: /spain|españa|madrid|barcelona|valencia/i },
+  pt: { name: "Portugal", re: /portugal|lisbon|lisboa|porto/i },
+  it: { name: "Italy", re: /italy|italia|milan|milano|rome|roma|turin/i },
+  pl: { name: "Poland", re: /poland|polska|warsaw|krakow|kraków|wroclaw|gdansk/i },
+  se: { name: "Sweden", re: /sweden|sverige|stockholm|gothenburg|malmö/i },
+  dk: { name: "Denmark", re: /denmark|danmark|copenhagen|aarhus/i },
+  no: { name: "Norway", re: /norway|norge|oslo|bergen/i },
+  fi: { name: "Finland", re: /finland|suomi|helsinki|espoo/i },
+  at: { name: "Austria", re: /austria|österreich|vienna|wien/i },
+  cz: { name: "Czechia", re: /czech|prague|praha|brno/i },
+  lu: { name: "Luxembourg", re: /luxembourg/i },
+  ae: { name: "United Arab Emirates", re: /united arab emirates|\buae\b|dubai|abu dhabi/i },
+  sa: { name: "Saudi Arabia", re: /saudi|riyadh|jeddah/i },
+  qa: { name: "Qatar", re: /qatar|doha/i },
+  sg: { name: "Singapore", re: /singapore/i },
+  my: { name: "Malaysia", re: /malaysia|kuala lumpur/i },
+  ca: { name: "Canada", re: /canada|toronto|vancouver|montreal|ottawa|calgary/i },
+  au: { name: "Australia", re: /australia|sydney|melbourne|brisbane|perth/i },
+  nz: { name: "New Zealand", re: /new zealand|auckland|wellington/i },
+  jp: { name: "Japan", re: /japan|tokyo|osaka/i },
+};
+const REMOTE_RE = /remote|anywhere|work from home/i;
+const esc = (x: string) => x.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+/** LinkedIn location + matcher for a region code, including countries you added yourself */
+function regionInfo(code: string, s: FeedSettings): { name: string; re: RegExp; iso?: string } | null {
+  if (code === "remote") return { name: "Europe", re: REMOTE_RE };
+  if (COUNTRIES[code]) return { ...COUNTRIES[code], iso: code };
+  const c = s.customRegions.find((x) => x.code === code);
+  return c ? { name: c.name, re: new RegExp(esc(c.name), "i"), iso: /^[a-z]{2}$/.test(c.code) ? c.code : undefined } : null;
+}
 const TITLE_YES = /\b(data|bi|business intelligence|analytics|etl|elt|azure|databricks|spark|cloud|platform|ml|machine learning|ai|mlops|dataops|big data|lakehouse|integration|fabric|power bi)\b/i;
 const TITLE_ROLE = /engineer|engineering|developer|architect|lead|consultant|specialist|analyst|manager|head|ontwikkelaar|owner/i;
 const TITLE_NO = /\b(sales|account (manager|executive)|recruit\w*|nurse|teacher|marketing|intern|internship|stage|stagiair|werkstudent|student|trainee|junior|graduate|driver|customer service|call ?cent(er|re)|cashier|mechanic|clerk|data entry|label+ing|annotat\w*|warehouse (worker|operative|associate))\b/i;
@@ -34,10 +67,21 @@ export const relevantTitle = (t: string) => TITLE_YES.test(t) && TITLE_ROLE.test
 const VISA = /right to work|authori[sz]ed to work|work authori[sz]ation|visa sponsorship|sponsorship|work permit|eligible to work|must be (a )?(us|u\.s\.) (citizen|person)|security clearance/i;
 const norm = (x: string) => x.toLowerCase().replace(/\([^)]*\)/g, " ").replace(/[^a-z0-9]+/g, " ").trim();
 const keyOf = (title: string, company: string) => `${norm(title)}|${norm(company)}`;
-export function regionOf(loc: string, searched?: Region): Region | "" {
-  for (const [r, re] of REGION_RE) if (re.test(loc)) return r;
+export function regionOf(loc: string, s: FeedSettings, searched?: Region): Region | "" {
+  for (const code of s.regions) { if (code === "remote") continue; const r = regionInfo(code, s); if (r && r.re.test(loc)) return code; }
+  if (REMOTE_RE.test(loc) && s.regions.includes("remote")) return "remote";
+  for (const [code, c] of Object.entries(COUNTRIES)) if (c.re.test(loc)) return code; // outside your regions: filtered out
   return searched || "";
 }
+/** only jobs posted in the last 24 hours (a date without a time counts as today or yesterday) */
+export function fresh(posted: string, now = Date.now()) {
+  if (!posted) return true; // the search itself was limited to the last 24 hours
+  if (/^\d{4}-\d{2}-\d{2}$/.test(posted)) return Date.parse(`${posted}T23:59:59Z`) >= now - 864e5;
+  const t = Date.parse(posted);
+  if (Number.isNaN(t)) return !/\b([2-9]|\d{2,}) (days?|weeks?|months?)\b|\bweek|\bmonth/i.test(posted); // "3 days ago" etc.
+  return t >= now - 25 * 36e5;
+}
+const prioOf = (s: FeedSettings, r: string) => s.regionPrio[r] || "optional";
 
 /** the role titles to search: yours from settings, else built from your CV */
 export function defaultRoles(cv: CvData): string[] {
@@ -99,8 +143,9 @@ export async function runFeed(kind: RunKind): Promise<RunSummary> {
     type Cand = RawJob & { sourceKind: FeedJob["source"]; fid: string; region: Region | "" };
     const cands: Cand[] = [];
     const push = (j: RawJob, sourceKind: FeedJob["source"], fid: string, searched?: Region) => {
-      const region = regionOf(j.location, searched);
-      if (!region || !s.regions.includes(region as Region)) return;
+      const region = regionOf(j.location, s, searched);
+      if (!region || !s.regions.includes(region)) return;
+      if (!fresh(j.posted)) return; // only the last 24 hours
       if (!relevantTitle(j.title) || blocked.has(norm(j.company))) return;
       const key = keyOf(j.title, j.company);
       if (seen.ids.has(fid) || seen.keys.has(key)) return;
@@ -119,21 +164,32 @@ export async function runFeed(kind: RunKind): Promise<RunSummary> {
       }
     };
 
-    // 1) LinkedIn (Serpent): new postings for each region × role
-    if (s.sources.linkedin) for (const region of s.regions) for (const role of roles.slice(0, big ? 2 : 1)) {
-      const list = await serpent(() => linkedinSearch(role, { location: LOC[region], remote: region === "remote", datePosted: "past_24h" }, meter));
-      for (const j of list || []) push(j, "linkedin", `li:${j.id}`, region);
+    // main regions first (searched with 2 roles), then optional ones (1 role)
+    const regions = [...s.regions].sort((a, b) => Number(prioOf(s, a) !== "main") - Number(prioOf(s, b) !== "main"));
+    // 1) LinkedIn (Serpent): postings from the last 24 hours, each region × role
+    if (s.sources.linkedin) for (const region of regions) {
+      const info = regionInfo(region, s);
+      if (!info) continue;
+      const main = prioOf(s, region) === "main";
+      // main: first two roles + up to 3 skills; optional: first role (+ first skill); daytime check: first role only
+      const terms = !big ? roles.slice(0, 1) : main ? [...roles.slice(0, 2), ...s.skills.slice(0, 3)] : [...roles.slice(0, 1), ...s.skills.slice(0, 1)];
+      for (const term of terms) {
+        const list = await serpent(() => linkedinSearch(term, { location: info.name, remote: region === "remote", datePosted: "past_24h" }, meter));
+        for (const j of list || []) push(j, "linkedin", `li:${j.id}`, region);
+      }
     }
-    // 2) company career sites (Serpent Jobs API), morning only
-    if (big && s.sources.careers && roles[0]) for (const region of s.regions) {
-      const list = await serpent(() => careerSiteSearch(roles[0], { country: region === "remote" ? undefined : region, remote: region === "remote", datePosted: "past_day", num: 20 }, meter));
-      for (const j of list || []) push(j, "career_site", `cs:${j.id}`, region === "remote" ? "remote" : region);
+    // 2) company career sites (Serpent Jobs API), last day, morning only
+    if (big && s.sources.careers && roles[0]) for (const region of regions) {
+      const info = regionInfo(region, s);
+      if (!info || (region !== "remote" && !info.iso)) continue;
+      const list = await serpent(() => careerSiteSearch(roles[0], { country: region === "remote" ? undefined : info.iso, remote: region === "remote", datePosted: "past_day", num: 20 }, meter));
+      for (const j of list || []) push(j, "career_site", `cs:${j.id}`, region);
     }
     // 3) free company feeds for companies the engine found, morning only
     const touched = new Set<FeedCompany>();
     if (big && s.sources.feeds) {
       const watch = companies.filter((c) => c.feed !== "none" && !c.blocked).sort((a, b) => b.best - a.best).slice(0, 25);
-      const since = Date.now() - 3 * 864e5;
+      const since = Date.now() - 25 * 36e5; // last 24 hours only
       for (const c of watch) {
         const posts = await readFeed(c).catch(() => []);
         for (const p of posts) {
@@ -145,15 +201,18 @@ export async function runFeed(kind: RunKind): Promise<RunSummary> {
       }
     }
     sum.checked = cands.length;
-    const pool = cands.slice(0, big ? 70 : 25);
+    // main regions first; then titles closest to the roles you search
+    const roleWords = new Set([...roles, ...s.skills].join(" ").toLowerCase().split(/\W+/).filter((w) => w.length > 2));
+    const closeness = (t: string) => t.toLowerCase().split(/\W+/).filter((w) => roleWords.has(w)).length;
+    cands.sort((a, b) => Number(prioOf(s, a.region) !== "main") - Number(prioOf(s, b.region) !== "main") || closeness(b.title) - closeness(a.title));
+    const pool = cands.slice(0, big ? 150 : 40);
 
-    // 4) full descriptions for LinkedIn jobs (one call each), best-looking titles first
-    let details = 0;
+    // 4) the full description of every LinkedIn job (one call each), so every job gets a real score
     for (const c of pool) {
-      if (c.text || c.sourceKind !== "linkedin" || details >= (big ? 40 : 12)) continue;
+      if (c.text || c.sourceKind !== "linkedin") continue;
       const d = await serpent(() => linkedinJob(c.id, meter));
-      details++;
       if (d?.text) { c.text = d.text; if (d.applyUrl) c.url = c.url || d.applyUrl; }
+      else if (d === null && !serpentOk) break; // budget or credit ran out
     }
 
     // 5) score everything with the free rules engine, then let the AI read only the best few
@@ -241,4 +300,32 @@ export async function runFeed(kind: RunKind): Promise<RunSummary> {
     sum.ran = true;
     return sum;
   } finally { running = false; }
+}
+
+/** score one saved job now (fetches its description first if it had none): "Get score" on a card */
+export async function scoreOne(id: string): Promise<FeedJob | null> {
+  const j = await getFeedJob(id);
+  if (!j) return null;
+  const s = await getSettings();
+  const usage = await getUsage();
+  const meter: Meter = { calls: 0 };
+  if (!j.text && j.source === "linkedin" && serpentEnabled() && usage.serpent_usd < s.serpentBudget) {
+    try { const d = await linkedinJob(id.replace(/^li:/, ""), meter); if (d.text) j.text = d.text; }
+    catch (e) { console.error("[feed] details failed:", e); }
+  }
+  let ai = 0;
+  if (j.text.length >= 200) {
+    const cv = await getPublished();
+    const { memory } = await loadEngine();
+    const useAi = aiEnabled() && usage.openai_usd < s.openaiBudget;
+    const a = await analyse(cv, `${j.title}\n${j.company}\n${j.location}\n\n${j.text}`, { ai: useAi, facts: memory });
+    delete a.job.learned;
+    ai = a.usage.usd;
+    j.job = a.job; j.match = a.match; j.ai = a.ai; j.score = a.match.score; j.verdict = a.match.verdict;
+    j.labels = labelsFor(a.job); j.why = whyLine(a.match, j.labels); j.full = j.text.length >= 400;
+    if (a.job.dutch === "posting" || a.job.dutch === "required") j.tags = [...new Set([...j.tags, "dutch"])];
+  }
+  await saveFeedJobs([j]);
+  await addUsage({ serpent_calls: meter.calls, serpent_usd: meter.calls * SERPENT_USD_PER_CALL, openai_usd: ai });
+  return j;
 }
