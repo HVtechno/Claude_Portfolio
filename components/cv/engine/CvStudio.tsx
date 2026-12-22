@@ -197,7 +197,7 @@ export default function CvStudio() {
       close();
       try {
         await api("/api/cv/engine/applications", "DELETE", { slug });
-        setRecent((r) => r.filter((x) => x.slug !== slug));
+        setRecent((r) => r.filter((x) => x.slug !== slug)); setGraph(null);
         if (app?.slug === slug) { setApp(null); setFit(null); go("paste"); }
         toast("Application deleted");
       } catch (e) { fail(e); }
@@ -601,6 +601,9 @@ export default function CvStudio() {
     const gaps = Object.entries(freq).filter(([id]) => !have.has(id) && !["domain", "game"].includes(graph.cats[id])).sort((a, b) => b[1] - a[1]);
     const strengths = Object.entries(freq).filter(([id]) => have.has(id) && graph.cats[id] !== "domain").sort((a, b) => b[1] - a[1]).slice(0, 8);
     const newTerms = Object.entries(unk).filter(([, c]) => c >= 2).sort((a, b) => b[1] - a[1]).slice(0, 8);
+    // one row per job (a job checked again or re-scored appears once, with its latest score)
+    const seen = new Set<string>();
+    const best = jobs.filter((j) => { const k = `${j.title}|${j.company}`; if (seen.has(k)) return false; seen.add(k); return true; }).sort((a, b) => b.score - a.score).slice(0, 5);
     if (!jobs.length) return <div className="ai-card small" style={{ color: "#d7d0f5" }}>💡 Check a few jobs in Tailor and your personal market view appears here: your most costly gaps, what employers want that you already have, and your best matches.</div>;
     return <>
       <div className="ai-card"><div className="row" style={{ marginBottom: 6 }}><span className="pill">💡 Your buddy</span></div><div className="small" style={{ color: "#d7d0f5" }}>From the <b>{jobs.length} job{jobs.length > 1 ? "s" : ""}</b> you&apos;ve checked.</div></div>
@@ -608,7 +611,16 @@ export default function CvStudio() {
         <div className="card small">💡 Learning <b>{graph.labels[gaps[0][0]] || gaps[0][0]}</b> would lift your fit on {gaps[0][1]} of the jobs you&apos;ve looked at. A small project you can put on your CV is enough to move it from “missing” to “strong”.</div></>}
       <div className="sec">What employers want that you already have</div><div className="card" style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>{strengths.map(([id, c]) => <span key={id} className="badge b-ok">{graph.labels[id] || id} · {c}×</span>)}</div>
       {newTerms.length > 0 && <><div className="sec">New terms seen (dictionary queue)</div><div className="card" style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>{newTerms.map(([t, c]) => <span key={t} className="badge b-rel">{t} · {c}×</span>)}</div></>}
-      <div className="sec">Best matches</div><div className="list">{[...jobs].sort((a, b) => b.score - a.score).slice(0, 5).map((j, i) => <div key={i} className="li"><div className="grow small" style={{ fontWeight: 600 }}>{j.title}{j.company ? ` · ${j.company}` : ""}</div><b style={{ color: col(j.score) }}>{j.score}</b></div>)}</div>
+      <div className="sec" style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>Best matches
+        <button className="xs" style={{ color: "var(--bad)", textTransform: "none", letterSpacing: 0, fontWeight: 600 }} onClick={() => openSheet(<Confirm danger title="Clear all checked jobs?" text={`Removes the ${jobs.length} job${jobs.length > 1 ? "s" : ""} you've checked from Insights, so the counts and best matches start fresh. Your applications, recruiter links, remembered answers and learned words stay.`} ok="Clear all" onOk={() => { close(); setGraph({ ...graph, jobs: [] }); api("/api/cv/engine/jobs", "DELETE", { all: true }).then(() => toast("Job history cleared"), fail); }} onCancel={close} />)}>🗑 Clear all</button></div>
+      <div className="list">{best.map((j) => { const a = recent.find((x) => x.title === j.title && (x.company || "") === (j.company || ""));
+        return <div key={`${j.title}|${j.company}`} className="li">
+          <button className="grow row" style={{ textAlign: "left", minWidth: 0 }} onClick={() => (a ? openApp(a.slug) : toast("Only the score was kept for this one. Paste the job again to tailor it"))}>
+            <div className="grow small" style={{ fontWeight: 600 }}>{j.title}{j.company ? ` · ${j.company}` : ""}{a && <span className="xs muted" style={{ fontWeight: 400 }}> ›</span>}</div>
+            <b style={{ color: col(j.score) }}>{j.score}</b></button>
+          <button aria-label="Remove from Insights" className="xs muted" style={{ padding: "6px 2px 6px 8px", fontSize: 15 }} onClick={() => { setGraph({ ...graph, jobs: graph.jobs.filter((x) => !(x.title === j.title && x.company === j.company)) }); api("/api/cv/engine/jobs", "DELETE", { title: j.title, company: j.company }).catch(fail); }}>✕</button>
+        </div>; })}</div>
+      <div className="xs muted" style={{ margin: "8px 4px" }}>Based on the jobs you checked in the last 60 days.</div>
     </>;
   }
 

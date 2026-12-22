@@ -129,8 +129,21 @@ export async function logJob(j: JobLog) {
   } catch (e) { console.error("[engine] job log failed:", e); }
 }
 export async function listJobs(): Promise<JobLog[]> {
-  if (useSb()) return (await sb("cv_engine_jobs?select=at,title,company,score,verdict,reqs,unknown&order=at.desc&limit=500")) || [];
-  return (await readDb()).jobs;
+  // Insights only look at the last 60 days, so they show what employers want now
+  const since = new Date(Date.now() - JOB_DAYS * 864e5).toISOString();
+  if (useSb()) return (await sb(`cv_engine_jobs?select=at,title,company,score,verdict,reqs,unknown&at=gte.${encodeURIComponent(since)}&order=at.desc&limit=500`)) || [];
+  return (await readDb()).jobs.filter((j) => j.at >= since);
+}
+const JOB_DAYS = 60;
+/** remove one job (every check of it) from Insights */
+export async function forgetJob(title: string, company: string) {
+  if (useSb()) { await sb(`cv_engine_jobs?title=eq.${encodeURIComponent(title)}&company=eq.${encodeURIComponent(company)}`, { method: "DELETE" }); return; }
+  const db = await readDb(); db.jobs = db.jobs.filter((j) => !(j.title === title && j.company === company)); await writeDb(db);
+}
+/** empty the Insights job history (applications, memory and learned words are not touched) */
+export async function clearJobs() {
+  if (useSb()) { await sb("cv_engine_jobs?id=gt.0", { method: "DELETE" }); return; }
+  const db = await readDb(); db.jobs = []; await writeDb(db);
 }
 
 // ------------------------------- engine memory (your answers) -----------------

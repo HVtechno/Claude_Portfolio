@@ -8,7 +8,7 @@
 import { NextResponse } from "next/server";
 import { isAuthed } from "@/lib/cv/auth";
 import { publishCv } from "@/lib/cv/store";
-import { deleteApp, getApp, listApps, makeSlug, renameApp, saveApp, type Application } from "@/lib/cv/engine/store";
+import { deleteApp, forgetJob, getApp, listApps, makeSlug, renameApp, saveApp, type Application } from "@/lib/cv/engine/store";
 import { bad, deny, readJson, syncCv } from "@/lib/cv/engine/api";
 
 export const runtime = "nodejs";
@@ -44,8 +44,10 @@ export async function DELETE(req: Request) {
   const slug = String(b?.slug ?? "");
   if (!slug) return bad();
   try {
-    if (!(await getApp(slug))) return bad("not_found", 404);
+    const app = await getApp(slug);
+    if (!app) return bad("not_found", 404);
     await deleteApp(slug);
+    await forgetJob(app.job.title, app.job.company).catch(() => {}); // and from Insights' best matches
     return NextResponse.json({ ok: true });
   } catch (e) {
     console.error("[engine] delete failed:", e);
