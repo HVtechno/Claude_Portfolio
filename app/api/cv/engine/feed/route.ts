@@ -5,27 +5,30 @@ import { NextResponse } from "next/server";
 import { isAuthed } from "@/lib/cv/auth";
 import { getPublished } from "@/lib/cv/store";
 import { bad, deny, readJson } from "@/lib/cv/engine/api";
-import { COUNTRIES, activeRoles, defaultRoles, isRunning, scoreOne } from "@/lib/cv/engine/feed/run";
+import { COUNTRIES, activeRoles, defaultRoles, isRunning, scoreAll, scoreOne } from "@/lib/cv/engine/feed/run";
 import { applySchedule, currentSchedule, siteUrlOf } from "@/lib/cv/engine/feed/schedule";
 import { pushEnabled, vapidPublicKey } from "@/lib/cv/engine/feed/push";
 import { serpentEnabled } from "@/lib/cv/engine/feed/serpent";
 import {
-  getSettings, getUsage, listCompanies, listFeed, listSubs, saveCompanies, saveSettings, setJobStatus, type FeedSettings, type Region,
+  getFeedJob, getSettings, getUsage, listCompanies, listFeedLite, listSubs, saveCompanies, saveSettings, setJobStatus, type FeedSettings, type Region,
 } from "@/lib/cv/engine/feed/store";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
+export const maxDuration = 120;
 
 const CODE = /^(remote|[a-z]{2}|x-[a-z0-9-]{2,30})$/;
 const num = (v: unknown, lo: number, hi: number, d: number) => (typeof v === "number" && Number.isFinite(v) ? Math.min(hi, Math.max(lo, Math.round(v * 100) / 100)) : d);
 
+/** Today = jobs found since the last morning run, and never older than 24 hours */
+const todaySince = (s: FeedSettings) => new Date(Math.max(Date.now() - 864e5, s.lastMorningAt ? Date.parse(s.lastMorningAt) - 5 * 6e4 : 0)).toISOString();
 async function state() {
   const s = await getSettings();
   if (!s.roles.length) { s.roles = defaultRoles(await getPublished()); await saveSettings(s).catch(() => {}); }
   const [jobs, usage, companies, sched, subs] = await Promise.all([
-    listFeed(1), getUsage(), listCompanies().catch(() => []), currentSchedule(), listSubs().catch(() => []),
+    listFeedLite(todaySince(s)), getUsage(), listCompanies().catch(() => []), currentSchedule(), listSubs().catch(() => []),
   ]);
-  const list = jobs.filter((j) => j.status !== "dismissed").map((j) => ({ ...j, text: j.text.slice(0, 15000) }));
+  const list = jobs;
   return {
     settings: s, roles: activeRoles(s), jobs: list, usage, countries: Object.fromEntries(Object.entries(COUNTRIES).map(([k, v]) => [k, v.name])),
     companies: { found: companies.length, withFeed: companies.filter((c) => c.feed !== "none").length },
@@ -37,6 +40,8 @@ async function state() {
 export async function GET(req: Request) {
   if (!isAuthed()) return deny();
   try {
+    const id = new URL(req.url).searchParams.get("id");
+    if (id) { const j = await getFeedJob(id); return j ? NextResponse.json({ job: j }) : bad("not_found", 404); }
     if (new URL(req.url).searchParams.get("companies")) {
       const cs = (await listCompanies()).sort((a, b) => Number(a.blocked) - Number(b.blocked) || b.best - a.best);
       return NextResponse.json({ companies: cs });
@@ -58,6 +63,12 @@ export async function PATCH(req: Request) {
       const st = b.action === "dismiss" ? "dismissed" : b.action === "seen" ? "seen" : "tailored";
       for (const id of ids) await setJobStatus(id, st);
       return NextResponse.json({ ok: true });
+    }
+    if (b.action === "scoreAll") {
+      const s = await getSettings();
+      const pending = (await listFeedLite(todaySince(s))).filter((j) => j.score === null && j.status !== "tailored").map((j) => j.id);
+      const n = await scoreAll(pending);
+      return NextResponse.json({ ...(await state()), scored: n, pending: pending.length });
     }
     if (b.action === "score" && typeof b.id === "string") {
       const j = await scoreOne(b.id);

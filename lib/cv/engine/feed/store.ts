@@ -23,6 +23,7 @@ export interface FeedSettings {
   sources: { linkedin: boolean; careers: boolean; feeds: boolean };
   serpentBudget: number; openaiBudget: number; // USD per month; the search stops for the month when reached
   lastMorning?: string;         // YYYY-MM-DD (Amsterdam) of the last morning run
+  lastMorningAt?: string;       // when it finished: Today shows only jobs found since then (and at most 24 hours)
   lastRun?: { at: string; kind: string; checked: number; added: number; note?: string };
 }
 export const DEFAULT_SETTINGS: FeedSettings = {
@@ -66,7 +67,14 @@ type FileDb = { settings?: FeedSettings; jobs: FeedJob[]; companies: FeedCompany
 async function readDb(): Promise<FileDb> {
   try { return { jobs: [], companies: [], subs: [], usage: [], ...JSON.parse(await fs.readFile(FILE, "utf8")) }; } catch { return { jobs: [], companies: [], subs: [], usage: [] }; }
 }
-async function writeDb(db: FileDb) { await fs.mkdir(path.dirname(FILE), { recursive: true }); await fs.writeFile(FILE, JSON.stringify(db), "utf8"); }
+async function writeDb(db: FileDb) { // atomic: write a temp file, then rename
+  await fs.mkdir(path.dirname(FILE), { recursive: true });
+  const tmp = `${FILE}.${process.pid}.${Date.now()}.tmp`;
+  await fs.writeFile(tmp, JSON.stringify(db), "utf8"); await fs.rename(tmp, FILE);
+}
+/** one change at a time, so parallel saves (e.g. "Score all") never overwrite each other */
+let chain: Promise<unknown> = Promise.resolve();
+function locked<T>(f: () => Promise<T>): Promise<T> { const r = chain.then(f, f); chain = r.catch(() => {}); return r; }
 const UPSERT = { Prefer: "resolution=merge-duplicates,return=minimal" };
 
 // ---- settings
@@ -76,7 +84,8 @@ export async function getSettings(): Promise<FeedSettings> {
   else s = (await readDb()).settings;
   return { ...DEFAULT_SETTINGS, ...(s || {}), sources: { ...DEFAULT_SETTINGS.sources, ...(s?.sources || {}) }, regionPrio: { ...DEFAULT_SETTINGS.regionPrio, ...(s?.regionPrio || {}) } };
 }
-export async function saveSettings(s: FeedSettings) {
+export function saveSettings(s: FeedSettings) { return locked(() => _saveSettings(s)); }
+async function _saveSettings(s: FeedSettings) {
   if (useSb()) { await sb("cv_feed_settings", { method: "POST", headers: UPSERT, body: JSON.stringify([{ id: 1, data: s, updated_at: new Date().toISOString() }]) }); return; }
   const db = await readDb(); db.settings = s; await writeDb(db);
 }
@@ -85,6 +94,17 @@ export async function saveSettings(s: FeedSettings) {
 export async function getFeedJob(id: string): Promise<FeedJob | null> {
   if (useSb()) return ((await sb(`cv_feed_jobs?id=eq.${encodeURIComponent(id)}&select=data`)) || [])[0]?.data || null;
   return (await readDb()).jobs.find((j) => j.id === id) || null;
+}
+/** Today's list without the heavy parts (full text, engine job, match): fast to load on the phone */
+export type FeedLite = Omit<FeedJob, "text" | "job" | "match" | "labels">;
+export async function listFeedLite(sinceIso: string): Promise<FeedLite[]> {
+  const F = ["id", "key", "found_at", "posted_at", "source", "via", "url", "title", "company", "location", "region", "full", "score", "verdict", "ai", "why", "tags", "status"];
+  if (useSb()) {
+    const sel = F.map((f) => `${f}:data->${f}`).join(",");
+    return (await sb(`cv_feed_jobs?select=${sel}&found_at=gte.${encodeURIComponent(sinceIso)}&status=neq.dismissed&order=found_at.desc&limit=300`)) || [];
+  }
+  return (await readDb()).jobs.filter((j) => j.found_at >= sinceIso && j.status !== "dismissed")
+    .map(({ text, job, match, labels, ...r }) => { void text; void job; void match; void labels; return r; });
 }
 export async function listFeed(days = 7): Promise<FeedJob[]> {
   const since = new Date(Date.now() - days * 864e5).toISOString();
@@ -99,7 +119,8 @@ export async function seenKeys(): Promise<{ ids: Set<string>; keys: Set<string> 
     : (await readDb()).jobs.filter((j) => j.found_at >= since);
   return { ids: new Set(rows.map((r) => r.id)), keys: new Set(rows.map((r) => r.key)) };
 }
-export async function saveFeedJobs(jobs: FeedJob[]) {
+export function saveFeedJobs(jobs: FeedJob[]) { return locked(() => _saveFeedJobs(jobs)); }
+async function _saveFeedJobs(jobs: FeedJob[]) {
   if (!jobs.length) return;
   if (useSb()) {
     await sb("cv_feed_jobs", { method: "POST", headers: UPSERT, body: JSON.stringify(jobs.map((j) => ({ id: j.id, key: j.key, found_at: j.found_at, status: j.status, data: j }))) });
@@ -108,7 +129,8 @@ export async function saveFeedJobs(jobs: FeedJob[]) {
   const db = await readDb(); const ids = new Set(jobs.map((j) => j.id));
   db.jobs = [...jobs, ...db.jobs.filter((j) => !ids.has(j.id))].slice(0, 3000); await writeDb(db);
 }
-export async function setJobStatus(id: string, status: FeedJob["status"]) {
+export function setJobStatus(id: string, status: FeedJob["status"]) { return locked(() => _setJobStatus(id, status)); }
+async function _setJobStatus(id: string, status: FeedJob["status"]) {
   if (useSb()) {
     const row = ((await sb(`cv_feed_jobs?id=eq.${encodeURIComponent(id)}&select=data`)) || [])[0];
     if (!row) return;
@@ -117,7 +139,8 @@ export async function setJobStatus(id: string, status: FeedJob["status"]) {
   }
   const db = await readDb(); const j = db.jobs.find((x) => x.id === id); if (j) { j.status = status; await writeDb(db); }
 }
-export async function pruneFeed() {
+export function pruneFeed() { return locked(() => _pruneFeed()); }
+async function _pruneFeed() {
   const before = new Date(Date.now() - 30 * 864e5).toISOString();
   if (useSb()) { await sb(`cv_feed_jobs?found_at=lt.${encodeURIComponent(before)}`, { method: "DELETE" }); return; }
   const db = await readDb(); db.jobs = db.jobs.filter((j) => j.found_at >= before); await writeDb(db);
@@ -128,7 +151,8 @@ export async function listCompanies(): Promise<FeedCompany[]> {
   if (useSb()) return ((await sb("cv_feed_companies?select=data&limit=1000")) || []).map((r: { data: FeedCompany }) => r.data);
   return (await readDb()).companies;
 }
-export async function saveCompanies(cs: FeedCompany[]) {
+export function saveCompanies(cs: FeedCompany[]) { return locked(() => _saveCompanies(cs)); }
+async function _saveCompanies(cs: FeedCompany[]) {
   if (!cs.length) return;
   if (useSb()) { await sb("cv_feed_companies", { method: "POST", headers: UPSERT, body: JSON.stringify(cs.map((c) => ({ name: c.name, data: c }))) }); return; }
   const db = await readDb(); const names = new Set(cs.map((c) => c.name));
@@ -140,11 +164,13 @@ export async function listSubs(): Promise<PushSub[]> {
   if (useSb()) return ((await sb("cv_push_subs?select=data")) || []).map((r: { data: PushSub }) => r.data);
   return (await readDb()).subs;
 }
-export async function saveSub(s: PushSub) {
+export function saveSub(s: PushSub) { return locked(() => _saveSub(s)); }
+async function _saveSub(s: PushSub) {
   if (useSb()) { await sb("cv_push_subs", { method: "POST", headers: UPSERT, body: JSON.stringify([{ endpoint: s.endpoint, data: s }]) }); return; }
   const db = await readDb(); db.subs = [s, ...db.subs.filter((x) => x.endpoint !== s.endpoint)]; await writeDb(db);
 }
-export async function deleteSub(endpoint: string) {
+export function deleteSub(endpoint: string) { return locked(() => _deleteSub(endpoint)); }
+async function _deleteSub(endpoint: string) {
   if (useSb()) { await sb(`cv_push_subs?endpoint=eq.${encodeURIComponent(endpoint)}`, { method: "DELETE" }); return; }
   const db = await readDb(); db.subs = db.subs.filter((x) => x.endpoint !== endpoint); await writeDb(db);
 }
@@ -156,7 +182,8 @@ export async function getUsage(month = monthKey()): Promise<FeedUsage> {
   if (useSb()) return ((await sb(`cv_feed_usage?month=eq.${month}&select=month,serpent_calls,serpent_usd,openai_usd`)) || [])[0] || blank;
   return (await readDb()).usage.find((u) => u.month === month) || blank;
 }
-export async function addUsage(add: { serpent_calls: number; serpent_usd: number; openai_usd: number }) {
+export function addUsage(add: { serpent_calls: number; serpent_usd: number; openai_usd: number }) { return locked(() => _addUsage(add)); }
+async function _addUsage(add: { serpent_calls: number; serpent_usd: number; openai_usd: number }) {
   const u = await getUsage();
   const next = { month: u.month, serpent_calls: u.serpent_calls + add.serpent_calls, serpent_usd: +(Number(u.serpent_usd) + add.serpent_usd).toFixed(4), openai_usd: +(Number(u.openai_usd) + add.openai_usd).toFixed(4) };
   if (useSb()) { await sb("cv_feed_usage", { method: "POST", headers: UPSERT, body: JSON.stringify([next]) }); return next; }

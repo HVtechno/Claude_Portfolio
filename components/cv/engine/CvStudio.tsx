@@ -8,12 +8,12 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { CvData, CvJob } from "@/lib/cv/types";
 import type { Fact, GapItem, Job, LearnedTerm, Letter, LetterType, Match, Remembered } from "@/lib/cv/engine";
 import type { Application } from "@/lib/cv/engine/store";
-import type { FeedCompany, FeedJob, FeedSettings, FeedUsage } from "@/lib/cv/engine/feed/store";
+import type { FeedCompany, FeedJob, FeedLite, FeedSettings, FeedUsage } from "@/lib/cv/engine/feed/store";
 
 type Tab = "tailor" | "skills" | "insights" | "cv";
 type Screen = "paste" | "fit" | "gaps" | "review" | "cv" | "letter" | "feed" | "companies" | "fjob";
 interface FeedState {
-  settings: FeedSettings; roles: string[]; jobs: FeedJob[]; usage: FeedUsage; running: boolean; countries: Record<string, string>;
+  settings: FeedSettings; roles: string[]; jobs: FeedLite[]; usage: FeedUsage; running: boolean; countries: Record<string, string>;
   companies: { found: number; withFeed: number }; schedule: { ready: boolean; jobs: { jobname: string; schedule: string }[] };
   ready: { serpent: boolean; push: boolean; devices: number; publicKey: string };
   scheduleResult?: { ok: boolean; note?: string } | null;
@@ -78,9 +78,16 @@ export default function CvStudio() {
   const openSheet = (n: ReactNode) => { setDyn(null); setSheet(n); };
   const fail = (e: unknown) => { setBusy(null); toast(`Something went wrong: ${(e as Error).message}`); };
 
-  const loadRecent = () => api<{ apps: AppSummary[] }>("/api/cv/engine/applications").then((r) => setRecent(r.apps)).catch(() => {});
+  const loadRecent = () => api<{ apps: AppSummary[] }>("/api/cv/engine/applications").then((r) => { setRecent(r.apps); saveCache({ recent: r.apps }); }).catch(() => {});
   const loadGraph = () => api<GraphData>("/api/cv/engine/graph").then(setGraph).catch(() => {});
-  useEffect(() => { loadRecent(); loadFeed(); }, []);
+  // open instantly with the last list saved on this phone, then refresh quietly
+  useEffect(() => {
+    try { const c = JSON.parse(localStorage.getItem(CACHE) || "null"); if (c?.feed) setFeed(c.feed); if (c?.recent) setRecent(c.recent); } catch { /* no cache */ }
+    loadRecent(); loadFeed();
+    const onShow = () => { if (document.visibilityState === "visible") { loadFeed(); loadRecent(); } };
+    document.addEventListener("visibilitychange", onShow);
+    return () => document.removeEventListener("visibilitychange", onShow);
+  }, []);
   // notifications: re-register the service worker and see whether this device is already subscribed
   useEffect(() => {
     if (typeof window === "undefined" || !("serviceWorker" in navigator) || !("Notification" in window) || Notification.permission !== "granted") return;
@@ -137,7 +144,15 @@ export default function CvStudio() {
   }
   // ---------------- daily job search ----------------
   async function loadFeed() {
-    try { setFeed(await api<FeedState>("/api/cv/engine/feed")); } catch { /* feed not set up yet: Today simply stays hidden */ }
+    try { const f = await api<FeedState>("/api/cv/engine/feed"); setFeed(f); saveCache({ feed: f }); } catch { /* feed not set up yet: Today simply stays hidden */ }
+  }
+  async function scoreAllFeed() {
+    setBusy(["Reading the full job posts", "Scoring them against your career graph", "AI reads the best ones"]);
+    try {
+      const r = await api<FeedState & { scored: number; pending: number }>("/api/cv/engine/feed", "PATCH", { action: "scoreAll" });
+      setBusy(null); setFeed(r); saveCache({ feed: r }); setFeedMore("");
+      toast(`Scored ${r.scored} of ${r.pending}`);
+    } catch (e) { setBusy(null); fail(e); }
   }
   async function saveFeed(patchS: Partial<FeedSettings>, msg?: string) {
     if (!feed) return;
@@ -150,21 +165,24 @@ export default function CvStudio() {
     } catch (e) { fail(e); loadFeed(); }
   }
   /** "Get score": fetch the description now and score it (about a second) */
-  async function scoreFeedJob(j: FeedJob): Promise<FeedJob | null> {
+  async function scoreFeedJob(j: FeedLite): Promise<FeedJob | null> {
     setBusy(["Reading the full job post", "Scoring it against your career graph"]);
     try {
       const r = await api<{ job: FeedJob }>("/api/cv/engine/feed", "PATCH", { action: "score", id: j.id });
       setBusy(null);
-      setFeed((f) => (f ? { ...f, jobs: f.jobs.map((x) => (x.id === j.id ? r.job : x)) } : f));
+      const { text, job, match, labels, ...lite } = r.job; void text; void job; void match; void labels;
+      setFeed((f) => (f ? { ...f, jobs: f.jobs.map((x) => (x.id === j.id ? lite : x)) } : f));
       return r.job;
     } catch (e) { setBusy(null); fail(e); return null; }
   }
-  async function openFeedJob(j0: FeedJob) {
-    let j = j0;
-    if (j.status === "new") api("/api/cv/engine/feed", "PATCH", { action: "seen", id: j.id }).catch(() => {});
-    if (!j.full || !j.job || !j.match) {
-      const r = await scoreFeedJob(j);
-      if (r) j = r;
+  async function openFeedJob(j0: FeedLite) {
+    if (j0.status === "new") api("/api/cv/engine/feed", "PATCH", { action: "seen", id: j0.id }).catch(() => {});
+    let j: FeedJob | null = null;
+    if (j0.full && j0.score !== null) { try { j = (await api<{ job: FeedJob }>(`/api/cv/engine/feed?id=${encodeURIComponent(j0.id)}`)).job; } catch (e) { return fail(e); } }
+    if (!j || !j.full || !j.job || !j.match) {
+      const r = await scoreFeedJob(j0);
+      if (!r) return;
+      j = r;
       if (!j.full || !j.job || !j.match) { setFeedJob(j); go("fjob"); return; }
       toast(`Scored ${j.score}`);
     }
@@ -173,12 +191,12 @@ export default function CvStudio() {
     setApp(null); setGraph(null); setGapsData(null); setGapAns({}); setSessionFacts([]); setShots([]); setLastRead("");
     go("fit");
   }
-  function dismissFeed(j: FeedJob) {
+  function dismissFeed(j: FeedLite) {
     if (!feed) return;
     setFeed({ ...feed, jobs: feed.jobs.filter((x) => x.id !== j.id) });
     api("/api/cv/engine/feed", "PATCH", { action: "dismiss", id: j.id }).then(() => toast("Hidden. The engine learns what you skip"), fail);
   }
-  function blockCompany(j: FeedJob) {
+  function blockCompany(j: FeedLite) {
     if (!feed || !j.company) return;
     setFeed({ ...feed, jobs: feed.jobs.filter((x) => x.company !== j.company) });
     api("/api/cv/engine/feed", "PATCH", { action: "block", company: j.company, blocked: true }).then(() => toast(`No more jobs from ${j.company} (undo in Companies found)`), fail);
@@ -536,7 +554,7 @@ export default function CvStudio() {
 
 
   // ---------------- daily job search: Today, settings, companies ----------------
-  function FeedCard(j: FeedJob) {
+  function FeedCard(j: FeedLite) {
     const fs = feed!.settings;
     const ago = (iso: string | null) => { if (!iso) return ""; const t = Date.parse(iso); if (Number.isNaN(t)) return iso.slice(0, 10); const h = Math.round((Date.now() - t) / 36e5); return h < 1 ? "just now" : h < 24 ? `${h}h ago` : `${Math.round(h / 24)}d ago`; };
     const sc = j.score, R = 20, C2 = 2 * Math.PI * R;
@@ -559,7 +577,7 @@ export default function CvStudio() {
       </div>
       {j.why && sc !== null && <div className="small" style={{ color: "#d7d0f5", marginTop: 10 }}>✨ {j.why}</div>}
       <div className="facts">
-        <button className="btn sm primary grow" onClick={() => openFeedJob(j)}>{j.full && j.match ? "Check & tailor" : "Get score"}</button>
+        <button className="btn sm primary grow" onClick={() => openFeedJob(j)}>{j.full && j.score !== null ? "Check & tailor" : "Get score"}</button>
         <button className="btn sm" onClick={() => dismissFeed(j)}>Not interested</button>
         <button className="btn sm ico" aria-label="Hide this company" title="Hide all jobs from this company" onClick={() => blockCompany(j)}>🚫</button>
       </div>
@@ -591,7 +609,7 @@ export default function CvStudio() {
         {waiting.length > 0 && <button className="btn sm grow" onClick={() => setFeedMore(feedMore === "waiting" ? "" : "waiting")}>{waiting.length} not scored yet</button>}
       </div>}
       {feedMore === "more" && more.slice(0, 15).map(FeedCard)}
-      {feedMore === "waiting" && waiting.slice(0, 15).map(FeedCard)}
+      {feedMore === "waiting" && <><button className="btn sm ai full" style={{ marginBottom: 10 }} onClick={scoreAllFeed}>✨ Score all {waiting.length} now</button>{waiting.slice(0, 15).map(FeedCard)}</>}
       <div className="sec">Or paste any job</div>
     </>;
   }
@@ -963,6 +981,12 @@ export default function CvStudio() {
       </div>
     </div>
   );
+}
+
+// small cache on the phone so the Studio opens instantly (refreshed in the background every time)
+const CACHE = "cv-studio-cache-v1";
+function saveCache(part: Record<string, unknown>) {
+  try { const c = JSON.parse(localStorage.getItem(CACHE) || "{}"); localStorage.setItem(CACHE, JSON.stringify({ ...c, ...part, at: Date.now() })); } catch { /* storage full or blocked: no cache */ }
 }
 
 // =============================================================================

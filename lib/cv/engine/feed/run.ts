@@ -295,7 +295,7 @@ export async function runFeed(kind: RunKind): Promise<RunSummary> {
     const latest = await getSettings();
     if (!latest.roles.length) latest.roles = s.roles;
     latest.lastRun = { at: now, kind, checked: sum.checked, added: sum.added, note: sum.notes[0] };
-    if (kind === "morning") latest.lastMorning = local.date;
+    if (kind === "morning") { latest.lastMorning = local.date; latest.lastMorningAt = now; }
     await saveSettings(latest);
     sum.ran = true;
     return sum;
@@ -303,7 +303,7 @@ export async function runFeed(kind: RunKind): Promise<RunSummary> {
 }
 
 /** score one saved job now (fetches its description first if it had none): "Get score" on a card */
-export async function scoreOne(id: string): Promise<FeedJob | null> {
+export async function scoreOne(id: string, opt: { ai?: boolean } = {}): Promise<FeedJob | null> {
   const j = await getFeedJob(id);
   if (!j) return null;
   const s = await getSettings();
@@ -317,7 +317,7 @@ export async function scoreOne(id: string): Promise<FeedJob | null> {
   if (j.text.length >= 200) {
     const cv = await getPublished();
     const { memory } = await loadEngine();
-    const useAi = aiEnabled() && usage.openai_usd < s.openaiBudget;
+    const useAi = opt.ai !== false && aiEnabled() && usage.openai_usd < s.openaiBudget;
     const a = await analyse(cv, `${j.title}\n${j.company}\n${j.location}\n\n${j.text}`, { ai: useAi, facts: memory });
     delete a.job.learned;
     ai = a.usage.usd;
@@ -328,4 +328,18 @@ export async function scoreOne(id: string): Promise<FeedJob | null> {
   await saveFeedJobs([j]);
   await addUsage({ serpent_calls: meter.calls, serpent_usd: meter.calls * SERPENT_USD_PER_CALL, openai_usd: ai });
   return j;
+}
+
+/** "Score all": every job in Today that has no score yet. Descriptions in parallel (4 at a time), free rules
+ *  score for all, then the AI reads the best 5. */
+export async function scoreAll(ids: string[]): Promise<number> {
+  const todo = ids.slice(0, 60);
+  const done: FeedJob[] = [];
+  for (let i = 0; i < todo.length; i += 4) {
+    const part = await Promise.all(todo.slice(i, i + 4).map((id) => scoreOne(id, { ai: false }).catch(() => null)));
+    for (const j of part) if (j) done.push(j);
+  }
+  const best = done.filter((j) => (j.score ?? 0) >= 60).sort((a, b) => (b.score ?? 0) - (a.score ?? 0)).slice(0, 5);
+  for (const j of best) await scoreOne(j.id).catch(() => null);
+  return done.filter((j) => j.score !== null).length;
 }
