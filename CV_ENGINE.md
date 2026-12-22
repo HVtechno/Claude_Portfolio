@@ -51,6 +51,26 @@ Report: `Claude outputs/engine-test-report.html`.
 - Dutch: an explicit ask ("vloeiend Nederlands", "fluent Dutch") caps at 40; "preferred" warns; a posting merely written in Dutch caps at 64 (stretch) with a note to ask the recruiter.
 - Wrongly learned words: My skills → What the engine has learned → remove. Removed auto words are kept as "ignored" so they are not learned again.
 
+## Daily job search (Today + notifications)
+Every morning the Studio searches new jobs, scores each one against your career graph and shows the best in **Tailor → Today**, with an iPhone notification. Everything runs inside this app; Supabase only holds the alarm clock.
+
+**Sources:** Serpent API (LinkedIn job search + full job details, and the Jobs API for company career sites) and free company careers feeds (Greenhouse, Lever, Ashby, Recruitee) for companies the engine finds by itself.
+**Scoring:** every job with a description is scored by the free rules engine; only the best 15 are read by the AI (gpt-4o-mini). Jobs without a description get no score ("needs the full text").
+**Budgets:** Serpent and OpenAI each have a monthly budget (default $3). When one is reached the search stops for the month.
+**Off means off:** switching Job search mode off removes the schedule in Supabase, so nothing runs. A pause keeps only a one-off "resume" alarm.
+
+### One-time setup
+1. Supabase → SQL Editor → run `supabase/cv_engine_feed.sql` (tables + pg_cron/pg_net scheduler).
+2. On your laptop, in the project folder: `node scripts/make-vapid-keys.mjs`. It prints three lines.
+3. Render → your service → Environment, add:
+   - `SERPENT_API_KEY` = your key from apiserpent.com/dashboard
+   - `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `CV_FEED_SECRET` = the three printed lines
+   - optional `CV_SITE_URL` = `https://h2ganesh.com` (the address the alarm calls; otherwise taken from your request)
+4. Deploy. On the iPhone: delete the CV Studio home-screen icon, open h2ganesh.com/cv/studio in Safari → Share → Add to Home Screen, open it from the icon.
+5. In the Studio: 🔔 → switch **Job search mode** on → **Notifications → Turn on** → **Test**. Optional: **Run a search now**.
+
+New files: `lib/cv/engine/feed/*` · `app/api/cv/engine/feed` · `app/api/cv/engine/feed/run` · `app/api/cv/engine/push` · `app/cv/studio/sw.js` · `app/cv/studio/manifest.webmanifest` · `scripts/make-vapid-keys.mjs` · `supabase/cv_engine_feed.sql`.
+
 ## New files
 `lib/cv/engine/*` · `app/api/cv/engine/*` · `app/api/cv/a/[slug]/pdf/route.ts` · `app/cv/studio/page.tsx` ·
 `app/cv/a/[slug]/page.tsx` · `components/cv/engine/*` · `middleware.ts` · `supabase/cv_engine.sql` · `supabase/cv_engine_memory.sql` · `lib/cv/engine/gaps.ts` · `app/api/cv/engine/{gaps,gaps/draft,gaps/apply,memory}` ·

@@ -8,12 +8,19 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { CvData, CvJob } from "@/lib/cv/types";
 import type { Fact, GapItem, Job, LearnedTerm, Letter, LetterType, Match, Remembered } from "@/lib/cv/engine";
 import type { Application } from "@/lib/cv/engine/store";
+import type { FeedCompany, FeedJob, FeedSettings, FeedUsage, Region } from "@/lib/cv/engine/feed/store";
 
 type Tab = "tailor" | "skills" | "insights" | "cv";
-type Screen = "paste" | "fit" | "gaps" | "review" | "cv" | "letter";
+type Screen = "paste" | "fit" | "gaps" | "review" | "cv" | "letter" | "feed" | "companies" | "fjob";
+interface FeedState {
+  settings: FeedSettings; roles: string[]; jobs: FeedJob[]; usage: FeedUsage; running: boolean;
+  companies: { found: number; withFeed: number }; schedule: { ready: boolean; jobs: { jobname: string; schedule: string }[] };
+  ready: { serpent: boolean; push: boolean; devices: number; publicKey: string };
+  scheduleResult?: { ok: boolean; note?: string } | null;
+}
 interface GapAns { v?: string; org?: string; notes?: string }
 interface Draft { key: string; line: string; source: string; rejected?: string }
-interface Fit { job: Job; match: Match; labels: Record<string, string> }
+interface Fit { job: Job; match: Match; labels: Record<string, string>; feed?: { id: string; via: string; url: string } }
 interface AppSummary { slug: string; created_at: string; status: string; active: boolean; views: number; title: string; company: string; score: number; verdict: string }
 interface GraphSkill { id: string; years: number; lines: number; listed: boolean; cert: boolean; roles: string[]; evidence: { text: string; org: string; when: string }[] }
 interface GraphData { graph: { roles: number; achievements: number; totalYears: number; skills: GraphSkill[] }; jobs: { at: string; title: string; company: string; score: number; verdict: string; reqs: string[]; unknown: string[] }[]; labels: Record<string, string>; cats: Record<string, string> }
@@ -56,6 +63,12 @@ export default function CvStudio() {
   const [camOpen, setCamOpen] = useState(false);
   const [lastRead, setLastRead] = useState<string>("");
   const pickRef = useRef<HTMLInputElement>(null);
+  // daily job search ("Today")
+  const [feed, setFeed] = useState<FeedState | null>(null);
+  const [feedCos, setFeedCos] = useState<FeedCompany[] | null>(null);
+  const [feedJob, setFeedJob] = useState<FeedJob | null>(null);
+  const [feedMore, setFeedMore] = useState<"" | "more" | "waiting">("");
+  const [pushOn, setPushOn] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);
   const toastT = useRef<number>();
 
@@ -67,7 +80,14 @@ export default function CvStudio() {
 
   const loadRecent = () => api<{ apps: AppSummary[] }>("/api/cv/engine/applications").then((r) => setRecent(r.apps)).catch(() => {});
   const loadGraph = () => api<GraphData>("/api/cv/engine/graph").then(setGraph).catch(() => {});
-  useEffect(() => { loadRecent(); }, []);
+  useEffect(() => { loadRecent(); loadFeed(); }, []);
+  // notifications: re-register the service worker and see whether this device is already subscribed
+  useEffect(() => {
+    if (typeof window === "undefined" || !("serviceWorker" in navigator) || !("Notification" in window) || Notification.permission !== "granted") return;
+    navigator.serviceWorker.register("/cv/studio/sw.js", { scope: "/cv/studio/" }).then((r) => r.pushManager?.getSubscription()).then((sub) => setPushOn(!!sub)).catch(() => {});
+  }, []);
+  // opening the Studio clears the badge on the app icon
+  useEffect(() => { if (tab === "tailor" && screen === "paste") (navigator as Navigator & { clearAppBadge?: () => Promise<void> }).clearAppBadge?.().catch(() => {}); }, [tab, screen]);
   useEffect(() => { if ((tab === "skills" || tab === "insights") && !graph) loadGraph(); }, [tab]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // ---------------- actions ----------------
@@ -110,7 +130,76 @@ export default function CvStudio() {
     try {
       const r = await api<{ app: Application }>("/api/cv/engine/tailor", "POST", { jd, job: fit.job, force, facts: sessionFacts });
       setApp(r.app); setBusy(null); go("cv"); loadRecent();
+      if (fit.feed) api("/api/cv/engine/feed", "PATCH", { action: "tailored", id: fit.feed.id }).catch(() => {});
     } catch (e) { fail(e); }
+  }
+  // ---------------- daily job search ----------------
+  async function loadFeed() {
+    try { setFeed(await api<FeedState>("/api/cv/engine/feed")); } catch { /* feed not set up yet: Today simply stays hidden */ }
+  }
+  async function saveFeed(patchS: Partial<FeedSettings>, msg?: string) {
+    if (!feed) return;
+    setFeed({ ...feed, settings: { ...feed.settings, ...patchS } });
+    try {
+      const r = await api<FeedState>("/api/cv/engine/feed", "PATCH", { action: "settings", settings: patchS });
+      setFeed(r);
+      if (r.scheduleResult && !r.scheduleResult.ok) toast(r.scheduleResult.note || "Couldn't set the schedule");
+      else if (msg) toast(msg);
+    } catch (e) { fail(e); loadFeed(); }
+  }
+  function openFeedJob(j: FeedJob) {
+    if (j.status === "new") api("/api/cv/engine/feed", "PATCH", { action: "seen", id: j.id }).catch(() => {});
+    if (!j.full || !j.job || !j.match) { setFeedJob(j); go("fjob"); return; }
+    setFit({ job: j.job, match: j.match, labels: j.labels, feed: { id: j.id, via: j.via, url: j.url } });
+    setJd(`${j.title}\n${j.company}\n${j.location}\n\n${j.text}`);
+    setApp(null); setGraph(null); setGapsData(null); setGapAns({}); setSessionFacts([]); setShots([]); setLastRead("");
+    go("fit");
+  }
+  function dismissFeed(j: FeedJob) {
+    if (!feed) return;
+    setFeed({ ...feed, jobs: feed.jobs.filter((x) => x.id !== j.id) });
+    api("/api/cv/engine/feed", "PATCH", { action: "dismiss", id: j.id }).then(() => toast("Hidden. The engine learns what you skip"), fail);
+  }
+  function blockCompany(j: FeedJob) {
+    if (!feed || !j.company) return;
+    setFeed({ ...feed, jobs: feed.jobs.filter((x) => x.company !== j.company) });
+    api("/api/cv/engine/feed", "PATCH", { action: "block", company: j.company, blocked: true }).then(() => toast(`No more jobs from ${j.company} (undo in Companies found)`), fail);
+  }
+  async function runFeedNow() {
+    try {
+      await api("/api/cv/engine/feed/run", "POST", { kind: "manual" });
+      toast("Searching now… results in about a minute");
+      if (feed) setFeed({ ...feed, running: true });
+      let n = 0;
+      const tick = async () => { n++; const r = await api<FeedState>("/api/cv/engine/feed").catch(() => null); if (r) setFeed(r); if (r?.running && n < 16) window.setTimeout(tick, 10000); else if (r) toast(`Search done · ${r.settings.lastRun?.added ?? 0} new jobs checked`); };
+      window.setTimeout(tick, 12000);
+    } catch (e) { fail(e); }
+  }
+  async function enablePush() {
+    if (!feed) return;
+    if (!feed.ready.push) return toast("Notification keys are missing on the server (VAPID keys in Render)");
+    if (!("serviceWorker" in navigator) || !("PushManager" in window) || !("Notification" in window))
+      return toast("On iPhone, open CV Studio from its home-screen icon to turn notifications on");
+    try {
+      const reg = await navigator.serviceWorker.register("/cv/studio/sw.js", { scope: "/cv/studio/" });
+      const perm = await Notification.requestPermission();
+      if (perm !== "granted") return toast("Notifications are blocked: allow them in iPhone Settings → Notifications → CV Studio");
+      const key = Uint8Array.from(atob(feed.ready.publicKey.replace(/-/g, "+").replace(/_/g, "/")), (c) => c.charCodeAt(0));
+      const sub = (await reg.pushManager.getSubscription()) || (await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key }));
+      await api("/api/cv/engine/push", "POST", { subscription: sub.toJSON() });
+      setPushOn(true); toast("Notifications are on for this device"); loadFeed();
+    } catch (e) { toast(`Couldn't turn on notifications: ${(e as Error).message}`); }
+  }
+  async function disablePush() {
+    try {
+      const reg = await navigator.serviceWorker.getRegistration("/cv/studio/");
+      const sub = await reg?.pushManager.getSubscription();
+      if (sub) { await api("/api/cv/engine/push", "DELETE", { endpoint: sub.endpoint }); await sub.unsubscribe(); }
+      setPushOn(false); toast("Notifications off for this device"); loadFeed();
+    } catch (e) { fail(e); }
+  }
+  async function loadCompanies() {
+    try { setFeedCos((await api<{ companies: FeedCompany[] }>("/api/cv/engine/feed?companies=1")).companies); } catch (e) { fail(e); }
   }
   async function patch(body: Record<string, unknown>, msg?: string) {
     if (!app) return;
@@ -215,12 +304,13 @@ export default function CvStudio() {
 
   // ---------------- layout ----------------
   const flow = tab === "tailor" && screen !== "paste";
-  const titles: Record<Screen, string> = { paste: "Tailor", fit: "Your fit", gaps: "Close the gaps", review: "Your new lines", cv: "Tailored CV", letter: ltype === "cover" ? "Cover letter" : "Motivation letter" };
-  const backTo: Record<Screen, Screen> = { paste: "paste", fit: "paste", gaps: app ? "cv" : "fit", review: "gaps", cv: "fit", letter: "cv" };
-  const step = { paste: 0, fit: 1, gaps: 1, review: 1, cv: 2, letter: 2 }[screen];
+  const titles: Record<Screen, string> = { paste: "Tailor", fit: "Your fit", gaps: "Close the gaps", review: "Your new lines", cv: "Tailored CV", letter: ltype === "cover" ? "Cover letter" : "Motivation letter", feed: "Job search", companies: "Companies found", fjob: "Quick score" };
+  const backTo: Record<Screen, Screen> = { paste: "paste", fit: "paste", gaps: app ? "cv" : "fit", review: "gaps", cv: "fit", letter: "cv", feed: "paste", companies: "feed", fjob: "paste" };
+  const step = { paste: 0, fit: 1, gaps: 1, review: 1, cv: 2, letter: 2, feed: 0, companies: 0, fjob: 1 }[screen];
+  const settingsScreen = screen === "feed" || screen === "companies";
   let cta: ReactNode = null;
   if (tab === "tailor") {
-    if (screen === "paste") cta = shots.length && !lastRead
+    if (screen === "paste" && (jd.trim() || shots.length || !feed?.jobs.length)) cta = shots.length && !lastRead
       ? <button className="btn ai full" onClick={() => readShots()}>✨ Read the job text · {shots.length} image{shots.length > 1 ? "s" : ""}</button>
       : <button className="btn primary full" onClick={checkFit}>✨ Check my fit</button>;
     if (screen === "fit" && fit) cta = fit.match.verdict === "skip"
@@ -236,6 +326,7 @@ export default function CvStudio() {
   // ---------------- screens ----------------
   function PasteView() {
     return <>
+      {TodaySection()}
       <div className="cols c2"><div className="c-a">
       <div className="ai-card"><div className="row" style={{ marginBottom: 6 }}><span className="pill">✨ Engine</span><b>Paste any job</b></div>
         <div className="small" style={{ color: "#d7d0f5" }}>A LinkedIn post, a recruiter&apos;s WhatsApp, an email or a full job description. English or Dutch.</div></div>
@@ -282,12 +373,14 @@ export default function CvStudio() {
     const C = 2 * Math.PI * 46, off = C * (1 - m.score / 100);
     const miss = m.reqs.filter((r) => r.status === "missing"), mustMiss = miss.filter((r) => r.imp === "must");
     const GEN = ["python", "sql", "azure", "etl", "automation"];
+    const feedNote = fit.feed ? <div className="alert a-ok">✓<div>Already scored from the full job text (via {fit.feed.via}). No extra cost.{fit.feed.url && <> <a href={fit.feed.url} target="_blank" rel="noreferrer" style={{ color: "#b9a8ff", fontWeight: 600 }}>Open posting ↗</a></>}</div></div> : null;
     const strong = m.reqs.filter((r) => r.status === "strong").sort((a, b) => +GEN.includes(a.id) - +GEN.includes(b.id) || (a.imp === b.imp ? 0 : a.imp === "must" ? -1 : 1));
     const vt = { apply: "Strong fit: apply", stretch: "Stretch: apply with care", skip: "Not a fit: don't apply" }[m.verdict];
     const verdictTxt = m.verdict === "skip"
       ? `${!j.titleOk && j.title !== "This role" ? `“${j.title}” is a different profession from yours.` : `This is a ${j.family.toLowerCase()} role.`} ${miss.length} of ${m.reqs.length} requirements have no evidence in your career, so I won't write a CV for it: it would only hold up if I made things up.`
       : `You match ${m.reqs.length - miss.length} of ${m.reqs.length} requirements${mustMiss.length ? `, but ${mustMiss.length} must-have${mustMiss.length > 1 ? "s are" : " is"} missing (${mustMiss.map((r) => L(r.id)).join(", ")})` : ", including every must-have"}. Strongest proof: ${strong.slice(0, 3).map((r) => L(r.id)).join(", ")}.`;
     return <div className="cols c2"><div className="c-a">
+      {feedNote}
       <div className="card"><div className="row" style={{ gap: 16 }}>
         <div className="ring"><svg width="108" height="108"><circle cx="54" cy="54" r="46" stroke="rgba(255,255,255,.08)" strokeWidth="10" fill="none" /><circle cx="54" cy="54" r="46" stroke={col(m.score)} strokeWidth="10" fill="none" strokeLinecap="round" strokeDasharray={C} strokeDashoffset={off} /></svg>
           <div className="v"><div><b>{m.score}</b><span>FIT</span></div></div></div>
@@ -421,6 +514,160 @@ export default function CvStudio() {
     if (app.published_at) return <div className="card row" style={{ padding: "12px 14px" }}><div className="grow"><div className="small" style={{ fontWeight: 600 }}>✓ Published on your portfolio</div><div className="xs muted">{new Date(app.published_at).toLocaleDateString()} · your previous CV is in History (My CV or /cv/edit)</div></div></div>;
     return <div className="card row" style={{ padding: "12px 14px" }}><div className="grow"><div className="small" style={{ fontWeight: 600 }}>Publish this CV on my portfolio</div><div className="xs muted">Off: only this recruiter sees it. Letters are never published.</div></div>
       <button className="tgl" onClick={() => openSheet(<Confirm title="Publish this CV on your portfolio?" text="Everyone who opens /cv will see this tailored CV. Like Publish in the editor, it also becomes your CV draft. Your earlier published versions stay in History, so you can switch back. Your cover and motivation letters stay private." ok="Publish to /cv" onOk={() => { close(); patch({ action: "publish" }, "Published on your portfolio"); }} onCancel={close} />)} /></div>;
+  }
+
+
+  // ---------------- daily job search: Today, settings, companies ----------------
+  function FeedCard(j: FeedJob) {
+    const fs = feed!.settings;
+    const ago = (iso: string | null) => { if (!iso) return ""; const t = Date.parse(iso); if (Number.isNaN(t)) return iso.slice(0, 10); const h = Math.round((Date.now() - t) / 36e5); return h < 1 ? "just now" : h < 24 ? `${h}h ago` : `${Math.round(h / 24)}d ago`; };
+    const sc = j.score, R = 20, C2 = 2 * Math.PI * R;
+    return <div key={j.id} className={`fjob ${j.status === "new" ? "new" : ""}`}>
+      <div className="row" style={{ alignItems: "flex-start", gap: 12 }}>
+        <div className="fsc"><svg width="50" height="50"><circle cx="25" cy="25" r={R} stroke="rgba(255,255,255,.08)" strokeWidth="5" fill="none" />{sc !== null && <circle cx="25" cy="25" r={R} stroke={col(sc)} strokeWidth="5" fill="none" strokeLinecap="round" strokeDasharray={C2} strokeDashoffset={C2 * (1 - sc / 100)} />}</svg><b>{sc ?? "–"}</b></div>
+        <div className="grow" style={{ minWidth: 0 }}>
+          <div style={{ fontWeight: 700, fontSize: 15, lineHeight: 1.3 }}>{j.title}</div>
+          <div className="small" style={{ color: "#c3cde2", marginTop: 2 }}>{[j.company, j.location].filter(Boolean).join(" · ")}</div>
+          <div style={{ display: "flex", flexWrap: "wrap", gap: 5, marginTop: 8 }}>
+            {sc !== null && sc >= fs.topScore && fs.topPicks && <span className="badge b-ok">⭐ top pick</span>}
+            {j.via && <span className="badge b-mut">via {j.via}</span>}
+            {j.full ? <span className="badge b-ok">full text</span> : <span className="badge b-warn">{sc === null ? "needs the full text" : "quick score"}</span>}
+            {j.tags.includes("visa") && <span className="badge b-warn">visa needed?</span>}
+            {j.tags.includes("dutch") && <span className="badge b-rel">Dutch posting</span>}
+            {(j.posted_at || j.found_at) && <span className="badge b-mut">{ago(j.posted_at || j.found_at)}</span>}
+            {j.status === "new" && <span className="badge b-ok">new</span>}
+          </div>
+        </div>
+      </div>
+      {j.why && <div className="small" style={{ color: "#d7d0f5", marginTop: 10 }}>✨ {j.why}</div>}
+      <div className="row" style={{ marginTop: 12, gap: 8 }}>
+        <button className="btn sm primary grow" onClick={() => openFeedJob(j)}>{j.full ? "Check & tailor" : "Get the full score"}</button>
+        <button className="btn sm" onClick={() => dismissFeed(j)}>Not interested</button>
+        <button className="btn sm" aria-label="Not this company" title="Not this company" onClick={() => blockCompany(j)}>🏢✕</button>
+      </div>
+    </div>;
+  }
+  function TodaySection() {
+    if (!feed) return null;
+    const fs = feed.settings;
+    if (!fs.enabled) return <button className="card row" style={{ width: "100%", textAlign: "left" }} onClick={() => go("feed")}>
+      <span style={{ fontSize: 22 }}>🔔</span><div className="grow"><div className="small" style={{ fontWeight: 600 }}>Best-matching jobs every morning</div><div className="xs muted">LinkedIn and company sites in NL, India, UK and US, scored against your CV</div></div><span className="muted">Set up ›</span></button>;
+    const today = new Date().toDateString();
+    const live = feed.jobs.filter((j) => j.status !== "dismissed" && j.status !== "tailored");
+    const good = live.filter((j) => (j.score ?? 0) >= fs.minScore).sort((a, b) => (b.score ?? 0) - (a.score ?? 0));
+    const more = live.filter((j) => j.score !== null && j.score >= 70 && j.score < fs.minScore).sort((a, b) => (b.score ?? 0) - (a.score ?? 0));
+    const waiting = live.filter((j) => j.score === null);
+    const lr = fs.lastRun;
+    const paused = fs.pausedUntil && Date.parse(fs.pausedUntil) > Date.now();
+    return <>
+      <div className="sec" style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginTop: 4 }}>
+        <span>Today · {new Date().toLocaleDateString(undefined, { day: "numeric", month: "short" })}</span>
+        <span className="xs" style={{ textTransform: "none", letterSpacing: 0 }}>{good.length} at {fs.minScore}+{lr ? ` · ${lr.checked} checked` : ""}</span>
+      </div>
+      {paused && <div className="alert a-warn">⏸<div>Paused until {new Date(fs.pausedUntil as string).toLocaleDateString()}. <button style={{ color: "#b9a8ff", fontWeight: 600 }} onClick={() => saveFeed({ pausedUntil: null }, "Job search is back on")}>Resume now</button></div></div>}
+      {feed.running && <div className="card small muted">🔎 Searching now…</div>}
+      {!good.length && !feed.running && <div className="card small muted">{lr ? `No new jobs at ${fs.minScore}+ ${new Date(lr.at).toDateString() === today ? "today" : "since the last search"} (last search ${new Date(lr.at).toLocaleString(undefined, { weekday: "short", hour: "2-digit", minute: "2-digit" })}).` : `The first search runs at ${fs.time}. Or tap 🔔 → Run now.`}</div>}
+      {good.slice(0, 10).map(FeedCard)}
+      {(more.length > 0 || waiting.length > 0) && <div className="row" style={{ gap: 8, marginBottom: 8 }}>
+        {more.length > 0 && <button className="btn sm grow" onClick={() => setFeedMore(feedMore === "more" ? "" : "more")}>{feedMore === "more" ? "Hide" : "Show"} {more.length} more (70–{fs.minScore - 1})</button>}
+        {waiting.length > 0 && <button className="btn sm grow" onClick={() => setFeedMore(feedMore === "waiting" ? "" : "waiting")}>{waiting.length} need the full text</button>}
+      </div>}
+      {feedMore === "more" && more.slice(0, 15).map(FeedCard)}
+      {feedMore === "waiting" && waiting.slice(0, 15).map(FeedCard)}
+      <div className="sec">Or paste any job</div>
+    </>;
+  }
+  function FeedJobView() {
+    const j = feedJob;
+    if (!j) return null;
+    return <>
+      <div className="alert a-warn">ℹ︎<div>{j.score === null ? "This posting came without a description, so it has no score yet." : <>This posting had only a <b>short description</b>, so <b>{j.score}</b> is a quick score.</>} Open it and add the full text for the real check.</div></div>
+      {FeedCard({ ...j, status: "seen" })}
+      {j.url && <a className="btn full" style={{ marginBottom: 10 }} href={j.url} target="_blank" rel="noreferrer">↗ Open the job</a>}
+      <div className="row">
+        <button className="btn sm grow" onClick={() => { setJd(""); go("paste"); toast("Paste the full job text in the box"); }}>📋 Paste full text</button>
+        <button className="btn sm grow" onClick={() => { setJd(""); go("paste"); toast("Tap 🖼 Screenshots below"); }}>🖼 Screenshots</button>
+      </div>
+      {j.text.length >= 200 && <button className="btn sm full" style={{ marginTop: 10 }} onClick={() => { setJd(`${j.title}\n${j.company}\n${j.location}\n\n${j.text}`); go("paste"); }}>Use the short text anyway</button>}
+    </>;
+  }
+  function FeedView() {
+    if (!feed) return <div className="card small muted">Loading…</div>;
+    const fs = feed.settings, u = feed.usage;
+    const paused = !!fs.pausedUntil && Date.parse(fs.pausedUntil) > Date.now();
+    const sw = (on: boolean, f: () => void, label?: string) => <button className={`tgl ${on ? "on" : ""}`} aria-label={label} onClick={f} />;
+    const pauseFor = (days: number) => saveFeed({ pausedUntil: new Date(Date.now() + days * 864e5).toISOString() }, `Paused for ${days === 30 ? "1 month" : days === 14 ? "2 weeks" : "1 week"}. It switches itself back on`);
+    const missing = [!feed.ready.serpent && "SERPENT_API_KEY", !feed.ready.push && "VAPID keys", !feed.schedule.ready && "Supabase scheduler (supabase/cv_engine_feed.sql)"].filter(Boolean);
+    const sched = feed.schedule.jobs.find((x) => x.jobname === "cv-feed-morning");
+    const meter = (used: number, max: number, color: string) => <div style={{ height: 6, borderRadius: 6, background: "rgba(255,255,255,.08)", margin: "7px 0 4px", overflow: "hidden" }}><i style={{ display: "block", height: "100%", width: `${Math.min(100, max ? (used / max) * 100 : 0)}%`, background: color }} /></div>;
+    const REG: [Region, string][] = [["nl", "🇳🇱 Netherlands"], ["in", "🇮🇳 India"], ["gb", "🇬🇧 UK"], ["us", "🇺🇸 US"], ["remote", "🌍 Remote"]];
+    return <>
+      <div className="card row"><div className="grow"><div style={{ fontWeight: 700 }}>Job search mode</div>
+        <div className="xs muted">{!fs.enabled ? "Off · nothing is scheduled, nothing runs, no cost" : paused ? `Paused until ${new Date(fs.pausedUntil as string).toLocaleDateString()}` : `On · searches every morning at ${fs.time}${fs.daytime ? ", and every 3 hours for 90+" : ""}`}</div></div>
+        {sw(fs.enabled, () => saveFeed({ enabled: !fs.enabled, pausedUntil: null }, fs.enabled ? "Job search off: the schedule is removed" : `Job search on: every morning at ${fs.time}`), "Job search mode")}</div>
+      {missing.length > 0 && <div className="alert a-warn">⚙︎<div>Still to set up: <b>{missing.join(", ")}</b>. See CV_ENGINE.md → Daily job search.</div></div>}
+      {fs.enabled && <>
+        {fs.enabled && feed.schedule.ready && <div className="xs muted" style={{ margin: "0 4px 10px" }}>{sched ? "⏰ Scheduled in Supabase ✓" : paused ? "⏰ Only the resume alarm is scheduled" : "⏰ Not scheduled yet: switch off and on again"}{fs.lastRun ? ` · last search ${new Date(fs.lastRun.at).toLocaleString(undefined, { weekday: "short", hour: "2-digit", minute: "2-digit" })}, ${fs.lastRun.checked} new checked${fs.lastRun.note ? ` · ${fs.lastRun.note}` : ""}` : ""}</div>}
+        <div className="list">
+          <div className="li"><div className="grow"><div className="small" style={{ fontWeight: 600 }}>{paused ? "Paused" : "Pause for a while"}</div><div className="xs muted">{paused ? "The schedule comes back by itself" : "Switches itself back on"}</div></div>
+            {paused && <button className="btn sm" onClick={() => saveFeed({ pausedUntil: null }, "Job search is back on")}>Resume</button>}</div>
+          {!paused && <div style={{ padding: "0 16px 14px" }}><div className="chips" style={{ flexWrap: "wrap" }}><button className="chip" onClick={() => pauseFor(7)}>1 week</button><button className="chip" onClick={() => pauseFor(14)}>2 weeks</button><button className="chip" onClick={() => pauseFor(30)}>1 month</button></div></div>}
+        </div>
+        <div className="row" style={{ margin: "0 0 12px" }}><button className="btn sm grow" disabled={feed.running} onClick={runFeedNow}>{feed.running ? "🔎 Searching…" : "▶ Run a search now"}</button></div>
+      </>}
+      <div className="sec">Notifications</div>
+      <div className="list">
+        <div className="li"><div className="grow"><div className="small" style={{ fontWeight: 600 }}>This device</div><div className="xs muted">{pushOn ? `On ✓ · ${feed.ready.devices} device${feed.ready.devices === 1 ? "" : "s"} get notifications` : "Off · on iPhone, open CV Studio from its home-screen icon first"}</div></div>
+          {pushOn ? <><button className="btn sm" onClick={() => api("/api/cv/engine/push", "POST", { test: true }).then(() => toast("Test sent"), fail)}>Test</button><button className="btn sm" onClick={disablePush}>Off</button></> : <button className="btn sm primary" onClick={enablePush}>Turn on</button>}</div>
+        <div className="li"><div className="grow"><div className="small" style={{ fontWeight: 600 }}>Morning summary</div><div className="xs muted">{fs.time} · jobs at {fs.minScore}+</div></div>{sw(fs.morningPush, () => saveFeed({ morningPush: !fs.morningPush }), "Morning summary")}</div>
+        <div className="li"><div className="grow"><div className="small" style={{ fontWeight: 600 }}>⭐ Top picks</div><div className="xs muted">Jobs at {fs.topScore}+ are named first</div></div>{sw(fs.topPicks, () => saveFeed({ topPicks: !fs.topPicks }), "Top picks")}</div>
+        <div className="li"><div className="grow"><div className="small" style={{ fontWeight: 600 }}>⚡ Daytime check for {fs.topScore}+</div><div className="xs muted">Every 3 hours, notifies only for {fs.topScore}+ · about $0.50/month extra</div></div>{sw(fs.daytime, () => saveFeed({ daytime: !fs.daytime }), "Daytime check")}</div>
+        <div className="li"><div className="grow"><div className="small" style={{ fontWeight: 600 }}>Badge on the app icon</div><div className="xs muted">Number of new jobs at {fs.minScore}+</div></div>{sw(fs.badge, () => saveFeed({ badge: !fs.badge }), "Badge")}</div>
+        <div className="li"><div className="grow"><div className="small" style={{ fontWeight: 600 }}>Morning time</div><div className="xs muted">Netherlands time</div></div>
+          <input type="time" className="in" style={{ width: 110, minHeight: 36, padding: "4px 10px" }} defaultValue={fs.time} onBlur={(e) => e.target.value && e.target.value !== fs.time && saveFeed({ time: e.target.value }, `Every morning at ${e.target.value}`)} /></div>
+      </div>
+      <div className="sec">Scores</div>
+      <div className="card">
+        <div className="row small"><span className="grow">Show in Today from</span><b>{fs.minScore}</b></div>
+        <input className="slider" type="range" min={60} max={95} defaultValue={fs.minScore} onChange={(e) => setFeed({ ...feed, settings: { ...fs, minScore: Number(e.target.value) } })} onPointerUp={(e) => saveFeed({ minScore: Number((e.target as HTMLInputElement).value) })} onBlur={(e) => saveFeed({ minScore: Number(e.target.value) })} />
+        <div className="row small" style={{ marginTop: 10 }}><span className="grow">Top pick from</span><b>{fs.topScore}</b></div>
+        <input className="slider" type="range" min={70} max={100} defaultValue={fs.topScore} onChange={(e) => setFeed({ ...feed, settings: { ...fs, topScore: Number(e.target.value) } })} onPointerUp={(e) => saveFeed({ topScore: Number((e.target as HTMLInputElement).value) })} onBlur={(e) => saveFeed({ topScore: Number(e.target.value) })} />
+      </div>
+      <div className="sec" style={{ display: "flex", justifyContent: "space-between" }}>This month <span className="xs" style={{ textTransform: "none", letterSpacing: 0 }}>resets on the 1st</span></div>
+      <div className="card">
+        <div className="row small"><span className="grow">🔎 Serpent API · {u.serpent_calls} calls</span><b>${Number(u.serpent_usd).toFixed(2)} / $</b>
+          <select className="in" style={{ width: 64, minHeight: 30, padding: "2px 6px" }} value={fs.serpentBudget} onChange={(e) => saveFeed({ serpentBudget: Number(e.target.value) }, "Budget saved")}>{[1, 3, 5, 10].map((v) => <option key={v} value={v}>{v}</option>)}</select></div>
+        {meter(Number(u.serpent_usd), fs.serpentBudget, "#8ea8ff")}
+        <div className="row small" style={{ marginTop: 10 }}><span className="grow">✨ AI reading (OpenAI)</span><b>${Number(u.openai_usd).toFixed(2)} / $</b>
+          <select className="in" style={{ width: 64, minHeight: 30, padding: "2px 6px" }} value={fs.openaiBudget} onChange={(e) => saveFeed({ openaiBudget: Number(e.target.value) }, "Budget saved")}>{[1, 3, 5, 10].map((v) => <option key={v} value={v}>{v}</option>)}</select></div>
+        {meter(Number(u.openai_usd), fs.openaiBudget, "#3ddc97")}
+        <div className="xs muted" style={{ marginTop: 8 }}>When a budget is reached, the job search stops for the rest of the month, so it can never spend more than you set.</div>
+      </div>
+      <div className="sec">Where jobs come from</div>
+      <div className="list">
+        {([["linkedin", "LinkedIn jobs (Serpent API)", "New LinkedIn postings with the full description"], ["careers", "Company career sites (Serpent Jobs API)", "Jobs posted directly on company websites"], ["feeds", "Company careers feeds", "Free, checked for companies the engine found"]] as const).map(([k, t, d]) =>
+          <div key={k} className="li"><div className="grow"><div className="small" style={{ fontWeight: 600 }}>{t}</div><div className="xs muted">{d}</div></div>{sw(fs.sources[k], () => saveFeed({ sources: { ...fs.sources, [k]: !fs.sources[k] } }), t)}</div>)}
+      </div>
+      <div className="sec">Regions</div>
+      <div className="card"><div className="chips" style={{ flexWrap: "wrap" }}>{REG.map(([r, l]) => <button key={r} className={`chip ${fs.regions.includes(r) ? "on" : ""}`} onClick={() => saveFeed({ regions: fs.regions.includes(r) ? fs.regions.filter((x) => x !== r) : [...fs.regions, r] })}>{l}</button>)}</div>
+        <div className="xs muted" style={{ marginTop: 10 }}>UK and US jobs that ask for the right to work there get a “visa needed?” label. They aren&apos;t hidden.</div></div>
+      <div className="sec" style={{ display: "flex", justifyContent: "space-between" }}>Roles it searches for <span className="xs" style={{ textTransform: "none", letterSpacing: 0 }}>from your CV</span></div>
+      <div className="card"><div className="chips" style={{ flexWrap: "wrap" }}>
+        {fs.roles.map((r) => <button key={r} className={`chip ${fs.rolesOff.includes(r) ? "" : "on"}`} onClick={() => saveFeed({ rolesOff: fs.rolesOff.includes(r) ? fs.rolesOff.filter((x) => x !== r) : [...fs.rolesOff, r] })}>{r}</button>)}
+        <button className="chip" onClick={() => openSheet(<EditText title="Add a role" value="" note="A job title to search for, e.g. “Analytics Engineer”." onSave={(v) => { close(); const t = v.trim(); if (t) saveFeed({ roles: [...fs.roles, t] }, `Added “${t}”`); }} />)}>＋ Add</button>
+      </div><div className="xs muted" style={{ marginTop: 10 }}>The first two active roles are searched in every region each morning. Tap one to turn it off.</div></div>
+      <button className="btn full" style={{ marginTop: 4 }} onClick={() => { setFeedCos(null); loadCompanies(); go("companies"); }}>🏢 Companies the engine found · {feed.companies.found}</button>
+    </>;
+  }
+  function CompaniesView() {
+    if (!feedCos) return <div className="card small muted">Loading…</div>;
+    const FEED: Record<FeedCompany["feed"], string> = { greenhouse: "Greenhouse feed · full text", lever: "Lever feed · full text", ashby: "Ashby feed · full text", recruitee: "Recruitee feed · full text", none: "Search results only" };
+    return <>
+      <div className="ai-card small" style={{ color: "#e2dcfa" }}>Found by the engine in the search results. When a company has its own careers feed, it&apos;s checked for free every morning. Switch a company off to never see its jobs.</div>
+      {!feedCos.length ? <div className="card small muted">None yet: they appear after the first search.</div> : <div className="list">{feedCos.map((c) =>
+        <div key={c.name} className="li"><div className="grow"><div className="small" style={{ fontWeight: 600, color: c.blocked ? "var(--muted)" : undefined }}>{c.name}</div><div className="xs muted">{FEED[c.feed]} · {c.jobs} job{c.jobs === 1 ? "" : "s"}{c.best ? ` · best ${c.best}` : ""}</div></div>
+          <button className={`tgl ${c.blocked ? "" : "on"}`} aria-label={`Watch ${c.name}`} onClick={() => { setFeedCos(feedCos.map((x) => (x.name === c.name ? { ...x, blocked: !c.blocked } : x))); api("/api/cv/engine/feed", "PATCH", { action: "block", company: c.name, blocked: !c.blocked }).catch(fail); }} /></div>)}</div>}
+    </>;
   }
 
   function CvView() {
@@ -626,7 +873,7 @@ export default function CvStudio() {
 
   // ---------------- render ----------------
   const body = tab === "skills" ? SkillsView() : tab === "insights" ? InsightsView() : tab === "cv" ? null
-    : { paste: PasteView, fit: FitView, gaps: GapsView, review: ReviewView, cv: CvView, letter: LetterView }[screen]();
+    : { paste: PasteView, fit: FitView, gaps: GapsView, review: ReviewView, cv: CvView, letter: LetterView, feed: FeedView, companies: CompaniesView, fjob: FeedJobView }[screen]();
   return (
     <div className="cs" style={{ ["--hue" as string]: HUE[tab], ["--hb" as string]: flow ? "66px" : "56px", ["--pb" as string]: tab === "cv" ? "190px" : cta ? (flow ? "120px" : "190px") : "120px" }}>
       <div className="frame">
@@ -635,9 +882,9 @@ export default function CvStudio() {
           <div className="bar1">
             {flow ? <button className="back" onClick={() => go(backTo[screen])}>‹ Back</button> : <span className="wmk">HARI<i>·</i>CV</span>}
             <span className="ttl">{tab === "tailor" ? titles[screen] : { skills: "My skills", insights: "Insights", cv: "My CV", tailor: "" }[tab]}</span>
-            <span className="rt"><a className="avatar" href="/cv" title="Public CV">HS</a></span>
+            <span className="rt">{tab === "tailor" && !flow && <button className="bell" aria-label="Job search" onClick={() => go("feed")}>🔔</button>}<a className="avatar" href="/cv" title="Public CV">HS</a></span>
           </div>
-          {flow && <div className="prog">{[0, 1, 2].map((i) => <i key={i} className={step >= i ? "on" : ""} />)}</div>}
+          {flow && !settingsScreen && <div className="prog">{[0, 1, 2].map((i) => <i key={i} className={step >= i ? "on" : ""} />)}</div>}
         </header>
         {tab === "cv" ? <CvEditorTab toast={toast} setSheet={openSheet} close={close} onPublished={() => setGraph(null)} /> : <main className="scroll" ref={scrollRef}>{body}</main>}
         {cta && <div className={`cta ${flow ? "" : "above"}`}>{cta}</div>}

@@ -227,3 +227,12 @@
 .cs .paper .phead { display: flex; align-items: center; gap: 14px; }
 .cs .paper .phead img { width: 58px; height: 58px; border-radius: 50%; object-fit: cover; flex: none; box-shadow: 0 0 0 2px #e6ebf4; }
 @media (min-width: 1000px) { .cs .c-doc .paper .phead img { width: 76px; height: 76px; } }
+
+/* ---- daily job search (Today) ---- */
+.cs .bell { width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; background: rgba(255, 255, 255, .08); font-size: 15px; }
+.cs .fjob { background: rgba(255, 255, 255, .06); border: .5px solid rgba(255, 255, 255, .14); border-radius: 20px; padding: 14px; margin-bottom: 10px; }
+.cs .fjob.new { border-color: rgba(61, 220, 151, .4); }
+.cs .fsc { width: 50px; height: 50px; flex: none; position: relative; }
+.cs .fsc svg { transform: rotate(-90deg); }
+.cs .fsc b { position: absolute; inset: 0; display: grid; place-items: center; font-size: 16px; }
+.cs .slider { width: 100%; accent-color: #8b5cff; }

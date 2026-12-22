@@ -1,0 +1,100 @@
+// GET  /api/cv/engine/feed            -> Today's jobs, settings, usage, schedule and notification status (owner only)
+// GET  /api/cv/engine/feed?companies=1 -> the companies the engine found
+// PATCH /api/cv/engine/feed { action: "settings" | "dismiss" | "seen" | "block", ... }
+import { NextResponse } from "next/server";
+import { isAuthed } from "@/lib/cv/auth";
+import { getPublished } from "@/lib/cv/store";
+import { bad, deny, readJson } from "@/lib/cv/engine/api";
+import { activeRoles, defaultRoles, isRunning } from "@/lib/cv/engine/feed/run";
+import { applySchedule, currentSchedule, siteUrlOf } from "@/lib/cv/engine/feed/schedule";
+import { pushEnabled, vapidPublicKey } from "@/lib/cv/engine/feed/push";
+import { serpentEnabled } from "@/lib/cv/engine/feed/serpent";
+import {
+  getSettings, getUsage, listCompanies, listFeed, listSubs, saveCompanies, saveSettings, setJobStatus, type FeedSettings, type Region,
+} from "@/lib/cv/engine/feed/store";
+
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+
+const REGIONS: Region[] = ["nl", "in", "gb", "us", "remote"];
+const num = (v: unknown, lo: number, hi: number, d: number) => (typeof v === "number" && Number.isFinite(v) ? Math.min(hi, Math.max(lo, Math.round(v * 100) / 100)) : d);
+
+async function state() {
+  const s = await getSettings();
+  if (!s.roles.length) { s.roles = defaultRoles(await getPublished()); await saveSettings(s).catch(() => {}); }
+  const [jobs, usage, companies, sched, subs] = await Promise.all([
+    listFeed(3), getUsage(), listCompanies().catch(() => []), currentSchedule(), listSubs().catch(() => []),
+  ]);
+  const list = jobs.filter((j) => j.status !== "dismissed").map((j) => ({ ...j, text: j.text.slice(0, 15000) }));
+  return {
+    settings: s, roles: activeRoles(s), jobs: list, usage,
+    companies: { found: companies.length, withFeed: companies.filter((c) => c.feed !== "none").length },
+    schedule: sched, running: isRunning(),
+    ready: { serpent: serpentEnabled(), push: pushEnabled(), devices: subs.length, publicKey: vapidPublicKey() },
+  };
+}
+
+export async function GET(req: Request) {
+  if (!isAuthed()) return deny();
+  try {
+    if (new URL(req.url).searchParams.get("companies")) {
+      const cs = (await listCompanies()).sort((a, b) => Number(a.blocked) - Number(b.blocked) || b.best - a.best);
+      return NextResponse.json({ companies: cs });
+    }
+    return NextResponse.json(await state());
+  } catch (e) {
+    console.error("[feed] state failed:", e);
+    return bad("feed_failed", 500);
+  }
+}
+
+export async function PATCH(req: Request) {
+  if (!isAuthed()) return deny();
+  const b = await readJson(req);
+  if (!b) return bad();
+  try {
+    if (b.action === "dismiss" || b.action === "seen" || b.action === "tailored") {
+      const ids = (Array.isArray(b.ids) ? b.ids : [b.id]).filter((x): x is string => typeof x === "string").slice(0, 50);
+      const st = b.action === "dismiss" ? "dismissed" : b.action === "seen" ? "seen" : "tailored";
+      for (const id of ids) await setJobStatus(id, st);
+      return NextResponse.json({ ok: true });
+    }
+    if (b.action === "block" && typeof b.company === "string") {
+      const cs = await listCompanies();
+      const c = cs.find((x) => x.name.toLowerCase() === String(b.company).toLowerCase())
+        || { name: String(b.company).slice(0, 120), feed: "none" as const, board: "", found_at: new Date().toISOString(), checked_at: null, jobs: 0, best: 0, blocked: false };
+      c.blocked = b.blocked !== false;
+      await saveCompanies([c]);
+      return NextResponse.json({ ok: true });
+    }
+    if (b.action === "settings" && b.settings && typeof b.settings === "object") {
+      const cur = await getSettings();
+      const p = b.settings as Partial<FeedSettings>;
+      const next: FeedSettings = {
+        ...cur,
+        enabled: typeof p.enabled === "boolean" ? p.enabled : cur.enabled,
+        pausedUntil: p.pausedUntil === null ? null : typeof p.pausedUntil === "string" && !Number.isNaN(Date.parse(p.pausedUntil)) ? new Date(p.pausedUntil).toISOString() : cur.pausedUntil,
+        time: typeof p.time === "string" && /^([01]\d|2[0-3]):[0-5]\d$/.test(p.time) ? p.time : cur.time,
+        minScore: num(p.minScore, 50, 99, cur.minScore), topScore: num(p.topScore, 60, 100, cur.topScore),
+        morningPush: typeof p.morningPush === "boolean" ? p.morningPush : cur.morningPush,
+        topPicks: typeof p.topPicks === "boolean" ? p.topPicks : cur.topPicks,
+        daytime: typeof p.daytime === "boolean" ? p.daytime : cur.daytime,
+        badge: typeof p.badge === "boolean" ? p.badge : cur.badge,
+        regions: Array.isArray(p.regions) ? REGIONS.filter((r) => (p.regions as string[]).includes(r)) : cur.regions,
+        roles: Array.isArray(p.roles) ? [...new Set((p.roles as unknown[]).filter((r): r is string => typeof r === "string").map((r) => r.trim().slice(0, 60)).filter(Boolean))].slice(0, 8) : cur.roles,
+        rolesOff: Array.isArray(p.rolesOff) ? (p.rolesOff as unknown[]).filter((r): r is string => typeof r === "string").slice(0, 8) : cur.rolesOff,
+        sources: p.sources && typeof p.sources === "object" ? { ...cur.sources, ...Object.fromEntries(Object.entries(p.sources).filter(([k, v]) => k in cur.sources && typeof v === "boolean")) } : cur.sources,
+        serpentBudget: num(p.serpentBudget, 0, 50, cur.serpentBudget), openaiBudget: num(p.openaiBudget, 0, 50, cur.openaiBudget),
+      };
+      if (next.topScore < next.minScore) next.topScore = next.minScore;
+      await saveSettings(next);
+      const schedChanged = ["enabled", "pausedUntil", "time", "daytime"].some((k) => JSON.stringify(next[k as keyof FeedSettings]) !== JSON.stringify(cur[k as keyof FeedSettings]));
+      const sched = schedChanged ? await applySchedule(next, siteUrlOf(req)) : null;
+      return NextResponse.json({ ...(await state()), scheduleResult: sched });
+    }
+    return bad();
+  } catch (e) {
+    console.error("[feed] patch failed:", e);
+    return bad("feed_failed", 500);
+  }
+}

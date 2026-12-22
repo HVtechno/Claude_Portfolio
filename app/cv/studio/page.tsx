@@ -12,6 +12,7 @@ export const metadata: Metadata = {
   title: "CV Studio",
   robots: { index: false, follow: false, nocache: true },
   appleWebApp: { capable: true, title: "CV Studio", statusBarStyle: "black-translucent" },
+  manifest: "/cv/studio/manifest.webmanifest",
 };
 export const viewport: Viewport = { width: "device-width", initialScale: 1, viewportFit: "cover", themeColor: "#070a14" };
 

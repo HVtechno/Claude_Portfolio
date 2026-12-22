@@ -116,9 +116,9 @@
         <div class="clock"><div class="d">Tuesday 22 December</div><div class="t">7:31</div></div>
         <div style="margin-top:46px">
           <div class="notif"><div class="ico">HS</div><div class="grow"><div class="h"><b>CV Studio</b><span>now</span></div>
-            <div class="m"><b>🎯 4 new jobs at 80+ today</b><br>Best: Senior Data Engineer · Adyen (91). Tap to see all.</div></div></div>
-          <div class="notif"><div class="ico">HS</div><div class="grow"><div class="h"><b>CV Studio</b><span>yesterday 14:12</span></div>
-            <div class="m"><b>⚡ 93 · Azure Data Engineer</b><br>Booking.com · Amsterdam · posted 1 hour ago</div></div></div>
+            <div class="m"><b>🎯 4 new jobs at 80+ today</b><br>⭐ Top pick: Senior Data Engineer · Adyen (91). Tap to see all.</div></div></div>
+          <div class="notif" style="opacity:.75"><div class="ico">HS</div><div class="grow"><div class="h"><b>CV Studio</b><span>yesterday 07:30</span></div>
+            <div class="m"><b>🎯 2 new jobs at 80+</b><br>Azure Data Engineer · Booking.com (86)</div></div></div>
         </div>
         <div class="homeicon"><div class="i">HS<em>4</em></div>CV Studio</div>
       </div>
@@ -135,7 +135,7 @@
 
         <!-- 2 today -->
         <div class="screen" id="s-today">
-          <div class="sec">Today · 22 Dec <span>4 at 80+ · 41 checked</span></div>
+          <div class="sec">Today · 22 Dec <span>4 at 80+ · 76 checked</span></div>
           <div id="jobs"></div>
           <button class="btn sm full" id="moreBtn" style="margin-bottom:6px">Show 6 more (70–79)</button>
           <div class="sec">Or paste any job</div>
@@ -145,7 +145,7 @@
 
         <!-- 3 fit (from a feed job) -->
         <div class="screen" id="s-fit">
-          <div class="alert a-ok">✓<div>Already scored this morning from the <b>full job text</b> on Adyen's careers page. No extra cost.</div></div>
+          <div class="alert a-ok">✓<div>Already scored this morning from the <b>full job text</b> (read from the LinkedIn posting through Serpent API). No extra cost.</div></div>
           <div class="card"><div class="row" style="gap:16px">
             <div class="sc" style="width:96px;height:96px"><svg width="96" height="96"><circle cx="48" cy="48" r="40" stroke="rgba(255,255,255,.08)" stroke-width="9" fill="none"/><circle cx="48" cy="48" r="40" stroke="#3ddc97" stroke-width="9" fill="none" stroke-linecap="round" stroke-dasharray="251" stroke-dashoffset="23"/></svg><b style="font-size:30px">91</b></div>
             <div class="grow"><div style="font-size:19px;font-weight:700;color:#3ddc97">Strong fit: apply</div><div class="small muted">Senior Data Engineer · Adyen</div>
@@ -156,14 +156,14 @@
             <div class="li"><div class="grow"><b class="small">Kafka</b> <span class="xs muted">must</span><div class="xs muted">used in 2 roles · current</div></div><span class="badge b-ok">✓ strong</span></div>
             <div class="li"><div class="grow"><b class="small">dbt</b> <span class="xs muted">nice</span><div class="xs muted">not in your career graph</div></div><span class="badge b-bad">missing</span></div>
           </div>
-          <div class="row"><button class="btn sm grow">↗ Open original posting</button><button class="btn sm grow">🙅 Not interested</button></div>
+          <div class="row"><button class="btn sm grow">↗ Open on LinkedIn</button><button class="btn sm grow">🙅 Not interested</button></div>
         </div>
 
         <!-- 4 quick score -->
         <div class="screen" id="s-quick">
-          <div class="alert a-warn">ℹ︎<div>Only a <b>short snippet</b> of this job was available (from the job aggregator), so <b>84</b> is a quick score. Open the job and add the full text for the real check.</div></div>
+          <div class="alert a-warn">ℹ︎<div>This posting had only a <b>short description</b>, so <b>84</b> is a quick score. Open the job and add the full text for the real check.</div></div>
           <div class="job"><div class="top"><div class="sc" data-s="84"></div><div class="grow"><h4>Data Engineer, Azure</h4><div class="co">Kingfisher Analytics · London 🇬🇧</div>
-            <div class="meta"><span class="badge b-warn">quick score</span><span class="badge b-warn">visa needed?</span><span class="badge b-mut">posted 5h ago</span></div></div></div>
+            <div class="meta"><span class="badge b-mut">via Indeed</span><span class="badge b-warn">quick score</span><span class="badge b-warn">visa needed?</span><span class="badge b-mut">posted 5h ago</span></div></div></div>
             <div class="why">“…Azure Data Factory, Databricks and Python… you must have the right to work in the UK…”</div></div>
           <button class="btn full" style="margin-bottom:10px">↗ Open the job in Safari</button>
           <div class="row"><button class="btn sm grow">📋 Paste full text</button><button class="btn sm grow">🖼 Screenshots</button></div>
@@ -172,7 +172,7 @@
 
         <!-- 5 settings -->
         <div class="screen" id="s-settings">
-          <div class="card row"><div class="grow"><div style="font-weight:700">Job search mode</div><div class="xs muted" id="modeTxt">On · runs every morning at 07:30 and checks every 3 hours for 90+ jobs</div></div><button class="tgl on" id="mode"></button></div>
+          <div class="card row"><div class="grow"><div style="font-weight:700">Job search mode</div><div class="xs muted" id="modeTxt">On · searches every morning at 07:30</div></div><button class="tgl on" id="mode"></button></div>
           <div id="modeOn">
             <div class="list">
               <div class="li"><div class="grow"><div class="small" style="font-weight:600">Pause for a while</div><div class="xs muted">Switches itself back on</div></div></div>
@@ -181,13 +181,29 @@
             <div class="sec">Notifications</div>
             <div class="list">
               <div class="li"><div class="grow"><div class="small" style="font-weight:600">Morning summary</div><div class="xs muted">07:30 · jobs at 80+</div></div><button class="tgl on" data-t></button></div>
-              <div class="li"><div class="grow"><div class="small" style="font-weight:600">Instant alert</div><div class="xs muted">During the day, only for 90+</div></div><button class="tgl on" data-t></button></div>
+              <div class="li"><div class="grow"><div class="small" style="font-weight:600">⭐ Top picks</div><div class="xs muted">Jobs at 90+ are named first in the morning notification</div></div><button class="tgl on" data-t></button></div>
+              <div class="li"><div class="grow"><div class="small" style="font-weight:600">⚡ Daytime check for 90+</div><div class="xs muted">Every 3 hours, notifies only for 90+ · about $0.50/month extra</div></div><button class="tgl" data-t></button></div>
               <div class="li"><div class="grow"><div class="small" style="font-weight:600">Badge on the app icon</div><div class="xs muted">Number of new jobs at 80+</div></div><button class="tgl on" data-t></button></div>
             </div>
             <div class="sec">Scores</div>
             <div class="card">
               <div class="row small"><span class="grow">Show in Today from</span><b id="v1">80</b></div><input class="slider" type="range" min="60" max="95" value="80" id="r1">
-              <div class="row small" style="margin-top:10px"><span class="grow">Instant alert from</span><b id="v2">90</b></div><input class="slider" type="range" min="80" max="100" value="90" id="r2">
+              <div class="row small" style="margin-top:10px"><span class="grow">Top pick from</span><b id="v2">90</b></div><input class="slider" type="range" min="80" max="100" value="90" id="r2">
+            </div>
+            <div class="sec">This month <span>resets 1 Jan</span></div>
+            <div class="card">
+              <div class="row small"><span class="grow">🔎 Serpent API · 1,140 calls</span><b>$0.57 / $3</b></div>
+              <div style="height:6px;border-radius:6px;background:rgba(255,255,255,.08);margin:7px 0 4px;overflow:hidden"><i style="display:block;height:100%;width:19%;background:#8ea8ff"></i></div>
+              <div class="xs muted" style="margin-bottom:12px">Credit left on your Serpent account: $9.43</div>
+              <div class="row small"><span class="grow">✨ AI reading (OpenAI budget)</span><b>$0.42 / $3</b></div>
+              <div style="height:6px;border-radius:6px;background:rgba(255,255,255,.08);margin:7px 0 4px;overflow:hidden"><i style="display:block;height:100%;width:14%;background:#3ddc97"></i></div>
+              <div class="xs muted" style="margin-top:8px">Each budget stops the job search for the rest of the month when it's reached, so it can never spend more than you set.</div>
+            </div>
+            <div class="sec">Where jobs come from</div>
+            <div class="list">
+              <div class="li"><div class="grow"><div class="small" style="font-weight:600">LinkedIn jobs (Serpent API)</div><div class="xs muted">New LinkedIn postings with the full description</div></div><button class="tgl on" data-t></button></div>
+              <div class="li"><div class="grow"><div class="small" style="font-weight:600">Company career sites (Serpent Jobs API)</div><div class="xs muted">Jobs posted directly on company websites, full text</div></div><button class="tgl on" data-t></button></div>
+              <div class="li"><div class="grow"><div class="small" style="font-weight:600">Company careers feeds</div><div class="xs muted">Free, checked for companies the engine found</div></div><button class="tgl on" data-t></button></div>
             </div>
             <div class="sec">Regions</div>
             <div class="card"><div class="chips"><button class="chip on">🇳🇱 Netherlands</button><button class="chip on">🇮🇳 India</button><button class="chip on">🇬🇧 UK</button><button class="chip on">🇺🇸 US</button><button class="chip on">🌍 Remote</button></div>
@@ -201,7 +217,7 @@
 
         <!-- 6 companies -->
         <div class="screen" id="s-companies">
-          <div class="ai-card small" style="color:#e2dcfa">Found by the engine from today's job search. Companies with their own careers feed give the <b>full job text</b>, so their scores are exact. You never have to add one by hand.</div>
+          <div class="ai-card small" style="color:#e2dcfa">Found by the engine in the LinkedIn and career-site results. When a company also has its own careers feed, the engine checks it for free every morning. You never add one by hand.</div>
           <div class="list" id="cos"></div>
         </div>
 
@@ -225,22 +241,22 @@
 
 <script>
 const JOBS = [
-  { s:91, t:"Senior Data Engineer", c:"Adyen", l:"Amsterdam 🇳🇱 · hybrid", age:"2h ago", src:"full", tags:[], why:"Matches 11 of 12. Must-haves PySpark, Kafka and Databricks all strong.", n:true },
-  { s:88, t:"Azure Data Engineer", c:"ABN AMRO", l:"Amsterdam 🇳🇱", age:"today", src:"full", tags:["dutch"], why:"Azure, ADF and SQL strong. Posting is in Dutch but doesn't ask for it.", n:true },
-  { s:86, t:"Lead Data Engineer", c:"Freshworks", l:"Chennai 🇮🇳 · hybrid", age:"5h ago", src:"full", tags:[], why:"Lead role: your mentoring and architecture lines count. Missing: Airflow.", n:true },
-  { s:84, t:"Data Engineer, Azure", c:"Kingfisher Analytics", l:"London 🇬🇧", age:"5h ago", src:"quick", tags:["visa"], why:"From a short snippet only. Open it for the full check.", n:true, go:"quick" },
+  { s:91, t:"Senior Data Engineer", c:"Adyen", l:"Amsterdam 🇳🇱 · hybrid", age:"2h ago", via:"LinkedIn", src:"full", tags:[], why:"Matches 11 of 12. Must-haves PySpark, Kafka and Databricks all strong.", n:true, top:true },
+  { s:88, t:"Azure Data Engineer", c:"ABN AMRO", l:"Amsterdam 🇳🇱", age:"today", via:"company site", src:"full", tags:["dutch"], why:"Azure, ADF and SQL strong. Posting is in Dutch but doesn't ask for it.", n:true },
+  { s:86, t:"Lead Data Engineer", c:"Freshworks", l:"Chennai 🇮🇳 · hybrid", age:"5h ago", via:"LinkedIn", src:"full", tags:[], why:"Lead role: your mentoring and architecture lines count. Missing: Airflow.", n:true },
+  { s:84, t:"Data Engineer, Azure", c:"Kingfisher Analytics", l:"London 🇬🇧", age:"5h ago", via:"Indeed", src:"quick", tags:["visa"], why:"The posting had only a short description. Open it for the full check.", n:true, go:"quick" },
 ];
 const MORE = [
-  { s:78, t:"Analytics Engineer", c:"Mollie", l:"Amsterdam 🇳🇱", age:"1d", src:"full", tags:[], why:"Strong SQL; dbt and Looker missing." },
-  { s:75, t:"Senior Data Engineer", c:"Stripe", l:"Remote 🌍", age:"1d", src:"full", tags:["visa"], why:"Scala and Airflow are must-haves." },
+  { s:78, t:"Analytics Engineer", c:"Mollie", l:"Amsterdam 🇳🇱", age:"1d", via:"LinkedIn", src:"full", tags:[], why:"Strong SQL; dbt and Looker missing." },
+  { s:75, t:"Senior Data Engineer", c:"Stripe", l:"Remote 🌍", age:"1d", via:"Glassdoor", src:"full", tags:["visa"], why:"Scala and Airflow are must-haves." },
 ];
 const COS = [
   ["Adyen","Greenhouse feed · full text",3,91],["ABN AMRO","Careers feed · full text",2,88],["Freshworks","Lever feed · full text",4,86],
-  ["Booking.com","Greenhouse feed · full text",2,82],["Mollie","Recruitee feed · full text",1,78],["Kingfisher Analytics","Aggregator only · snippets",1,84],["Stripe","Greenhouse feed · full text",5,75]];
+  ["Booking.com","Greenhouse feed · full text",2,82],["Mollie","Recruitee feed · full text",1,78],["Kingfisher Analytics","LinkedIn only",1,84],["Stripe","Greenhouse feed · full text",5,75]];
 
 function ring(s, size=50){ const r=size/2-5, C=2*Math.PI*r, col=s>=80?"#3ddc97":s>=65?"#ffb547":"#ff6b7d";
   return `<svg width="${size}" height="${size}"><circle cx="${size/2}" cy="${size/2}" r="${r}" stroke="rgba(255,255,255,.08)" stroke-width="5" fill="none"/><circle cx="${size/2}" cy="${size/2}" r="${r}" stroke="${col}" stroke-width="5" fill="none" stroke-linecap="round" stroke-dasharray="${C}" stroke-dashoffset="${C*(1-s/100)}"/></svg><b>${s}</b>`; }
-function card(j,i){ const tags=[ j.src==="full"?'<span class="badge b-ok">full text</span>':'<span class="badge b-warn">quick score</span>',
+function card(j,i){ const tags=[ ...(j.top?['<span class="badge b-ok">⭐ top pick</span>']:[]), `<span class="badge b-mut">via ${j.via}</span>`, j.src==="full"?'<span class="badge b-ok">full text</span>':'<span class="badge b-warn">quick score</span>',
     ...(j.tags.includes("visa")?['<span class="badge b-warn">visa needed?</span>']:[]), ...(j.tags.includes("dutch")?['<span class="badge b-rel">Dutch posting</span>']:[]),
     `<span class="badge b-mut">${j.age}</span>`, ...(j.n?['<span class="badge b-ok">new</span>']:[]) ].join("");
   return `<div class="job ${j.n?"new":""}" data-i="${i}"><div class="top"><div class="sc">${ring(j.s)}</div><div class="grow"><h4>${j.t}</h4><div class="co">${j.c} · ${j.l}</div><div class="meta">${tags}</div></div></div>
@@ -274,7 +290,7 @@ document.addEventListener("click", (e) => {
   const ch = e.target.closest(".chip"); if (ch && !ch.textContent.includes("＋")) return ch.classList.toggle("on");
   if (e.target.id === "mode") { const on = e.target.classList.toggle("on");
     document.getElementById("modeOn").style.display = on ? "" : "none";
-    document.getElementById("modeTxt").textContent = on ? "On · runs every morning at 07:30 and checks every 3 hours for 90+ jobs" : "Off · the schedule is removed. Nothing runs, nothing is sent, no cost.";
+    document.getElementById("modeTxt").textContent = on ? "On · searches every morning at 07:30" : "Off · the schedule is removed. Nothing runs, nothing is sent, no cost.";
   }
 });
 for (const [r,v] of [["r1","v1"],["r2","v2"]]) document.getElementById(r).oninput = (e) => document.getElementById(v).textContent = e.target.value;
