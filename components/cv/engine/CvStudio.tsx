@@ -67,7 +67,7 @@ export default function CvStudio() {
   const [feed, setFeed] = useState<FeedState | null>(null);
   const [feedCos, setFeedCos] = useState<FeedCompany[] | null>(null);
   const [feedJob, setFeedJob] = useState<FeedJob | null>(null);
-  const [feedMore, setFeedMore] = useState<"" | "more" | "waiting">("");
+  const [feedMore, setFeedMore] = useState<"" | "more" | "low" | "waiting">("");
   const [pushOn, setPushOn] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);
   const toastT = useRef<number>();
@@ -93,6 +93,21 @@ export default function CvStudio() {
     if (typeof window === "undefined" || !("serviceWorker" in navigator) || !("Notification" in window) || Notification.permission !== "granted") return;
     navigator.serviceWorker.register("/cv/studio/sw.js", { scope: "/cv/studio/" }).then((r) => r.pushManager?.getSubscription()).then((sub) => setPushOn(!!sub)).catch(() => {});
   }, []);
+  // tapped a notification: open that job straight away (?job=<id>)
+  const [jobFromLink, setJobFromLink] = useState<string | null>(null);
+  useEffect(() => {
+    try { const id = new URLSearchParams(window.location.search).get("job"); if (id) { setJobFromLink(id); window.history.replaceState(null, "", "/cv/studio"); } } catch { /* ignore */ }
+    // the app was already open: the service worker tells it which job was tapped
+    const onMsg = (e: MessageEvent) => { if (e.data?.type === "open" && typeof e.data.url === "string") { const id = new URL(e.data.url, location.origin).searchParams.get("job"); if (id) { loadFeed(); setJobFromLink(id); } } };
+    navigator.serviceWorker?.addEventListener("message", onMsg);
+    return () => navigator.serviceWorker?.removeEventListener("message", onMsg);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (!jobFromLink || !feed) return;
+    const j = feed.jobs.find((x) => x.id === jobFromLink);
+    setJobFromLink(null);
+    if (j) { setTab("tailor"); openFeedJob(j); }
+  }, [jobFromLink, feed]); // eslint-disable-line react-hooks/exhaustive-deps
   // back from a job opened from Today: empty the paste box again
   useEffect(() => { if (screen === "paste" && fit?.feed) { setJd(""); setFit(null); } }, [screen]); // eslint-disable-line react-hooks/exhaustive-deps
   // opening the Studio clears the badge on the app icon
@@ -593,22 +608,25 @@ export default function CvStudio() {
     const good = live.filter((j) => (j.score ?? 0) >= fs.minScore).sort((a, b) => (b.score ?? 0) - (a.score ?? 0));
     const more = live.filter((j) => j.score !== null && j.score >= 70 && j.score < fs.minScore).sort((a, b) => (b.score ?? 0) - (a.score ?? 0));
     const waiting = live.filter((j) => j.score === null);
+    const low = live.filter((j) => j.score !== null && j.score < 70).sort((a, b) => (b.score ?? 0) - (a.score ?? 0));
     const lr = fs.lastRun;
     const paused = fs.pausedUntil && Date.parse(fs.pausedUntil) > Date.now();
     return <>
       <div className="sec" style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginTop: 4 }}>
         <span>Today · {new Date().toLocaleDateString(undefined, { day: "numeric", month: "short" })}</span>
-        <span className="xs" style={{ textTransform: "none", letterSpacing: 0 }}>{good.length} at {fs.minScore}+{lr ? ` · ${lr.checked} checked` : ""}</span>
+        <span className="xs" style={{ textTransform: "none", letterSpacing: 0 }}>{good.length} at {fs.minScore}+ · {live.length} in total</span>
       </div>
       {paused && <div className="alert a-warn">⏸<div>Paused until {new Date(fs.pausedUntil as string).toLocaleDateString()}. <button style={{ color: "#b9a8ff", fontWeight: 600 }} onClick={() => saveFeed({ pausedUntil: null }, "Job search is back on")}>Resume now</button></div></div>}
       {feed.running && <div className="card small muted">🔎 Searching now…</div>}
       {!good.length && !feed.running && <div className="card small muted">{lr ? `No new jobs at ${fs.minScore}+ ${new Date(lr.at).toDateString() === today ? "today" : "since the last search"} (last search ${new Date(lr.at).toLocaleString(undefined, { weekday: "short", hour: "2-digit", minute: "2-digit" })}).` : `The first search runs at ${fs.time}. Or tap 🔔 → Run now.`}</div>}
       {good.slice(0, 10).map(FeedCard)}
-      {(more.length > 0 || waiting.length > 0) && <div className="row" style={{ gap: 8, marginBottom: 8 }}>
-        {more.length > 0 && <button className="btn sm grow" onClick={() => setFeedMore(feedMore === "more" ? "" : "more")}>{feedMore === "more" ? "Hide" : "Show"} {more.length} more (70–{fs.minScore - 1})</button>}
-        {waiting.length > 0 && <button className="btn sm grow" onClick={() => setFeedMore(feedMore === "waiting" ? "" : "waiting")}>{waiting.length} not scored yet</button>}
+      {(more.length > 0 || low.length > 0 || waiting.length > 0) && <div className="row" style={{ gap: 8, marginBottom: 8, flexWrap: "wrap" }}>
+        {more.length > 0 && <button className={`btn sm grow ${feedMore === "more" ? "primary" : ""}`} onClick={() => setFeedMore(feedMore === "more" ? "" : "more")}>70–{fs.minScore - 1} · {more.length}</button>}
+        {low.length > 0 && <button className={`btn sm grow ${feedMore === "low" ? "primary" : ""}`} onClick={() => setFeedMore(feedMore === "low" ? "" : "low")}>Below 70 · {low.length}</button>}
+        {waiting.length > 0 && <button className={`btn sm grow ${feedMore === "waiting" ? "primary" : ""}`} onClick={() => setFeedMore(feedMore === "waiting" ? "" : "waiting")}>Not scored · {waiting.length}</button>}
       </div>}
       {feedMore === "more" && more.slice(0, 15).map(FeedCard)}
+      {feedMore === "low" && low.slice(0, 30).map(FeedCard)}
       {feedMore === "waiting" && <><button className="btn sm ai full" style={{ marginBottom: 10 }} onClick={scoreAllFeed}>✨ Score all {waiting.length} now</button>{waiting.slice(0, 15).map(FeedCard)}</>}
       <div className="sec">Or paste any job</div>
     </>;

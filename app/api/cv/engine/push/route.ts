@@ -15,7 +15,7 @@ export async function POST(req: Request) {
   if (!isAuthed()) return deny();
   if (!pushEnabled()) return bad("push_not_configured", 503);
   const b = await readJson(req);
-  if (b?.test) return NextResponse.json(await sendPush({ title: "🔔 CV Studio", body: "Notifications work. You'll get your morning jobs here.", url: "/cv/studio", tag: "cv-test" }));
+  if (b?.test) return NextResponse.json(await sendPush({ title: "🎉 You're all set!", body: "Every morning your best-fit jobs land right here: fresh, scored and ready to tailor ✨", url: "/cv/studio", tag: "cv-test" }));
   const sub = b?.subscription as { endpoint?: unknown; keys?: { p256dh?: unknown; auth?: unknown } } | undefined;
   const endpoint = typeof sub?.endpoint === "string" ? sub.endpoint : "";
   const p256dh = typeof sub?.keys?.p256dh === "string" ? sub.keys.p256dh : "", auth = typeof sub?.keys?.auth === "string" ? sub.keys.auth : "";

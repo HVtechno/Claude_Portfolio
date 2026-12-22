@@ -103,6 +103,30 @@ function whyLine(m: Match, labels: Record<string, string>) {
   return [`Matches ${hit} of ${m.reqs.length}`, allMust ? "all must-haves strong" : "", miss.length ? `missing: ${miss.join(", ")}` : "", m.caps[0] || ""].filter(Boolean).join(" · ");
 }
 
+// ---- notification wording: the headline carries the news (iPhone adds "from CV Studio" itself),
+// and the body stays short enough to be read in full on the lock screen
+const city = (loc: string) => loc.split(",")[0].trim();
+const short = (t0: string, n = 42) => { const t = t0.split(/\s+[|–—-]\s+/)[0]; return t.length > n ? `${t.slice(0, n - 1).trim()}…` : t; };
+export function morningMessage(good: FeedJob[], s: FeedSettings) {
+  const t = good[0], more = good.length - 1;
+  const where = [t.company, city(t.location)].filter(Boolean).join(" · ");
+  const top = s.topPicks && (t.score || 0) >= s.topScore;
+  const title = top
+    ? `⭐ ${t.score}% match: ${short(t.title)}`
+    : good.length === 1 ? `🎯 1 fresh job fits you today` : `🎯 ${good.length} fresh jobs fit you today`;
+  const body = top
+    ? `${where}${more ? ` · +${more} more at ${s.minScore}+` : ""}. Your tailored CV is one tap away ✨`
+    : `Best: ${short(t.title, 36)} at ${t.company || city(t.location)} (${t.score}%). Tap to check & tailor ✨`;
+  return { title, body, url: `/cv/studio?job=${encodeURIComponent(t.id)}`, tag: "cv-feed-morning" };
+}
+export function instantMessage(t: FeedJob) {
+  return {
+    title: `⚡ Just posted · ${t.score}% match`,
+    body: `${short(t.title)} · ${[t.company, city(t.location)].filter(Boolean).join(" · ")}. Be one of the first to apply 🚀`,
+    url: `/cv/studio?job=${encodeURIComponent(t.id)}`, tag: `cv-feed-${t.id}`,
+  };
+}
+
 let running = false;
 export const isRunning = () => running;
 
@@ -276,20 +300,9 @@ export async function runFeed(kind: RunKind): Promise<RunSummary> {
 
     // 7) notification
     const good = rows.filter((r) => r.full && (r.score || 0) >= s.minScore).sort((a, b) => (b.score || 0) - (a.score || 0));
-    const waiting = rows.filter((r) => !r.full && relevantTitle(r.title)).length;
     sum.good = good.length;
-    if (kind !== "day" && s.morningPush && good.length) {
-      const t = good[0];
-      const pick = s.topPicks && (t.score || 0) >= s.topScore ? "⭐ Top pick" : "Best";
-      await sendPush({
-        title: `🎯 ${good.length} new job${good.length > 1 ? "s" : ""} at ${s.minScore}+ today`,
-        body: `${pick}: ${t.title}${t.company ? ` · ${t.company}` : ""} (${t.score})${waiting ? ` · +${waiting} need the full text` : ""}`,
-        url: "/cv/studio", badge: s.badge ? good.length : 0, tag: "cv-feed-morning",
-      });
-    }
-    if (kind === "day" && s.daytime) for (const t of good.filter((r) => (r.score || 0) >= s.topScore).slice(0, 2)) {
-      await sendPush({ title: `⚡ ${t.score} · ${t.title}`, body: [t.company, t.location].filter(Boolean).join(" · "), url: "/cv/studio", tag: `cv-feed-${t.id}` });
-    }
+    if (kind !== "day" && s.morningPush && good.length) await sendPush({ ...morningMessage(good, s), badge: s.badge ? good.length : 0 });
+    if (kind === "day" && s.daytime) for (const t of good.filter((r) => (r.score || 0) >= s.topScore).slice(0, 2)) await sendPush(instantMessage(t));
 
     // remember this run (re-read settings so changes made meanwhile are kept)
     const latest = await getSettings();
