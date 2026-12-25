@@ -217,3 +217,8 @@
 .cs.ag .gmore { display: block; width: 100%; margin-top: 6px; border: 0; background: rgba(255,255,255,.08); color: #fff; font-size: 14px; font-weight: 600; padding: 11px; border-radius: 14px; }
 .cs.ag .ghint { display: flex; gap: 9px; align-items: flex-start; font-size: 12.5px; color: #cfc9ea; line-height: 1.4; margin-top: 12px; padding-top: 12px; border-top: .5px solid rgba(255,255,255,.12); }
 .cs.ag .ghint b { color: #fff; }
+
+/* Filters: edit places */
+.cs.ag .fedit { color: #b9a8ff; font-size: 13px; font-weight: 700; letter-spacing: 0; text-transform: none; }
+.cs.ag .fch button.rmv { display: inline-flex; align-items: center; gap: 8px; border-color: rgba(255,107,139,.45); }
+.cs.ag .fch button.rmv i { font-style: normal; width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; font-size: 11px; background: rgba(255,107,139,.25); color: #ff9db3; }

@@ -1027,7 +1027,7 @@ export default function AgentStudio() {
     const wl = { today: "found today", week: "from the last 7 days", saved: "you saved", sent: "" }[jWhen];
     const dayLabel = (iso: string) => { const d = new Date(iso), t = new Date(); const y = new Date(t.getTime() - 864e5); return d.toDateString() === t.toDateString() ? "Today" : d.toDateString() === y.toDateString() ? "Yesterday" : d.toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" }); };
     const openFilters = () => openSheet(<FilterSheet places={[["all", "All places"], ...fs.regions.map((c) => [c, `${placeFlag(c)} ${placeName(c)}`] as [string, string])]} scores={scoreOpts.map(([k, l]) => [k, l, raw.length ? undefined : undefined] as [string, string, undefined])}
-      place={jPlace} score={jScore} onAdd={() => { close(); setTab("me"); go("me"); toast("Add a place under Places"); }} onApply={(p, s) => { close(); setJPlace(p); setJScore(s as typeof jScore); }} />);
+      place={jPlace} score={jScore} onAdd={addPlace} onRemove={removePlace} onApply={(p, s) => { close(); setJPlace(p); setJScore(s as typeof jScore); }} />);
     let body: ReactNode;
     if (jWhen === "sent") body = !recent.length ? <div className="tempty"><div>📨</div>Nothing sent yet. When you send an application, I keep track of it here.</div>
       : <div className="glass mlist">{recent.map((a) => <button key={a.slug} className="mrow" onClick={() => openApp(a.slug)}><span className="tile" style={{ background: "rgba(79,134,234,.2)" }}>📨</span><div className="grow" style={{ minWidth: 0 }}><div className="t1">{a.title}{a.company ? ` · ${a.company}` : ""}</div><div className="t2">{new Date(a.created_at).toLocaleDateString()} · {a.status}{a.views ? ` · opened ${a.views}×` : ""}</div></div><b style={{ color: col(a.score) }}>{a.score}</b></button>)}</div>;
@@ -1097,18 +1097,25 @@ export default function AgentStudio() {
     </>;
   }
   /** a country, "Remote" or a city (cities are searched by name; their country is used for company sites) */
-  function addPlace(raw: string) {
-    if (!feed) return;
-    const fs = feed.settings, n = raw.trim(); if (!n) return;
+  function addPlace(raw: string): [string, string] | null {
+    if (!feed) return null;
+    const fs = feed.settings, n = raw.trim(); if (!n) return null;
     const low = n.toLowerCase();
     const ALIAS: Record<string, string> = { uk: "gb", "great britain": "gb", england: "gb", usa: "us", america: "us", "united states of america": "us", holland: "nl", uae: "ae", remote: "remote", "remote (europe)": "remote" };
     const CITY: Record<string, string> = { chennai: "in", bengaluru: "in", bangalore: "in", hyderabad: "in", pune: "in", mumbai: "in", delhi: "in", "new delhi": "in", gurgaon: "in", gurugram: "in", noida: "in", kochi: "in", coimbatore: "in", amsterdam: "nl", rotterdam: "nl", utrecht: "nl", "the hague": "nl", eindhoven: "nl", leiden: "nl", london: "gb", manchester: "gb", berlin: "de", munich: "de", hamburg: "de", frankfurt: "de", dublin: "ie", paris: "fr", brussels: "be", zurich: "ch", dubai: "ae", "abu dhabi": "ae", singapore: "sg", toronto: "ca", "new york": "us", "san francisco": "us" };
     const hit = ALIAS[low] || Object.entries(feed.countries).find(([k, v]) => v.toLowerCase() === low || k === low)?.[0];
     const code = hit || `x-${low.replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 30)}`;
     const name = hit === "remote" ? "Remote" : hit ? feed.countries[hit] || n : n.replace(/\b\w/g, (c) => c.toUpperCase());
-    if (fs.regions.includes(code)) return toast(`${name} is already in your places`);
+    if (fs.regions.includes(code)) { toast(`${name} is already in your places`); return null; }
     const iso = CITY[low];
     saveFeed({ customRegions: hit ? fs.customRegions : [...fs.customRegions, { code, name, ...(iso ? { iso } : {}) }], regions: [...fs.regions, code], regionPrio: { ...fs.regionPrio, [code]: fs.regionPrio[code] || "optional" } }, `I'll search ${name} every morning`);
+    return [code, `${hit ? placeFlag(code) : FLAG[iso || ""] || "📍"} ${name}`];
+  }
+  function removePlace(c: string) {
+    if (!feed) return;
+    const fs = feed.settings;
+    saveFeed({ regions: fs.regions.filter((x) => x !== c), customRegions: fs.customRegions.filter((x) => x.code !== c) }, `I won't search ${placeName(c)} any more`);
+    if (jPlace === c) setJPlace("all");
   }
 
   function SearchView() {
@@ -1398,11 +1405,20 @@ function ProofSheet({ skill, asked, jobs, toast, close, onDone }: { skill: strin
     <div className="xs muted" style={{ textAlign: "center", marginTop: 10 }}>🔒 Goes into your CV draft. Nothing is public until you publish in My CV.</div>
   </>;
 }
-function FilterSheet({ places, scores, place, score, onApply, onAdd }: { places: [string, string][]; scores: [string, string, undefined][]; place: string; score: string; onApply: (p: string, s: string) => void; onAdd: () => void }) {
+function FilterSheet({ places, scores, place, score, onApply, onAdd, onRemove }: { places: [string, string][]; scores: [string, string, undefined][]; place: string; score: string; onApply: (p: string, s: string) => void; onAdd: (name: string) => [string, string] | null; onRemove: (code: string) => void }) {
   const [p, setP] = useState(place), [s, setS] = useState(score);
+  const [list, setList] = useState(places), [edit, setEdit] = useState(false), [adding, setAdding] = useState(false), [nm, setNm] = useState("");
+  const add = () => { const r = nm.trim() && onAdd(nm.trim()); if (r) { setList((l) => [...l, r]); setNm(""); setAdding(false); } };
   return <><h3>Filters</h3>
-    <div className="fsl">Places</div>
-    <div className="fch">{places.map(([k, l]) => <button key={k} className={p === k ? "on" : ""} onClick={() => setP(k)}>{l}</button>)}<button onClick={onAdd}>＋ Add</button></div>
+    <div className="fsl row" style={{ justifyContent: "space-between" }}><span>Places</span>{list.length > 1 && <button className="fedit" onClick={() => { setEdit(!edit); setAdding(false); }}>{edit ? "Done" : "Edit"}</button>}</div>
+    <div className="fch">{list.map(([k, l]) => edit && k !== "all"
+      ? <button key={k} className="rmv" aria-label={`Remove ${l}`} onClick={() => { onRemove(k); setList((x) => x.filter(([c]) => c !== k)); if (p === k) setP("all"); }}>{l}<i>✕</i></button>
+      : <button key={k} className={p === k && !edit ? "on" : ""} onClick={() => !edit && setP(k)}>{l}</button>)}
+      {!edit && !adding && <button onClick={() => setAdding(true)}>＋ Add</button>}</div>
+    {adding && <div className="row" style={{ gap: 8, marginTop: 10 }}>
+      <input className="in grow" autoFocus value={nm} placeholder="Country, city or Remote" onChange={(e) => setNm(e.target.value)} onKeyDown={(e) => e.key === "Enter" && add()} />
+      <button className="btn primary" onClick={add}>Add</button><button className="btn" onClick={() => { setAdding(false); setNm(""); }}>✕</button></div>}
+    {edit && <div className="xs muted" style={{ margin: "8px 2px 0" }}>Tap ✕ to stop searching a place. The morning search changes too.</div>}
     <div className="fsl">Score</div>
     <div className="fch">{scores.map(([k, l]) => <button key={k} className={s === k ? "on" : ""} onClick={() => setS(k)}>{l}</button>)}</div>
     <div className="row" style={{ gap: 8, marginTop: 20 }}><button className="btn grow" onClick={() => { setP("all"); setS("all"); }}>Reset</button><button className="btn primary grow" onClick={() => onApply(p, s)}>Show jobs</button></div>
