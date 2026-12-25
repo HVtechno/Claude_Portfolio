@@ -74,6 +74,10 @@ export default function AgentStudio() {
   const [jPlace, setJPlace] = useState<string>("all");
   const [feedWeek, setFeedWeek] = useState<FeedLite[] | null>(null);
   const [feedCtx, setFeedCtx] = useState<FeedLite | null>(null); // the found job behind the current fit (poster, applicants)
+  const [cvPub, setCvPub] = useState<CvData | null>(null); // published CV, for the career cards in Memory
+  const [memOpen, setMemOpen] = useState(0);
+  const [memAll, setMemAll] = useState(false);
+  const [memAllSk, setMemAllSk] = useState(false);
   const [pushOn, setPushOn] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);
   const toastT = useRef<number>();
@@ -363,6 +367,7 @@ export default function AgentStudio() {
   }
   async function loadMem() { try { setMem(await api<{ facts: Fact[]; terms: LearnedTerm[] }>("/api/cv/engine/memory")); } catch { /* ignore */ } }
   useEffect(() => { if ((screen === "me" || screen === "memory") && !mem) loadMem(); }, [screen]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (screen === "memory" && !cvPub) api<{ published: CvData }>("/api/cv").then((r) => setCvPub(r.published)).catch(() => {}); }, [screen]); // eslint-disable-line react-hooks/exhaustive-deps
 
   function askDelete(slug: string, name: string) {
     openSheet(<Confirm title="Delete this application?" text={`“${name}”: the tailored CV, its letters and its private link are removed. A recruiter who opens the link sees “not found”. Your public /cv and your remembered answers stay as they are.`} ok="Delete" danger onOk={async () => {
@@ -779,31 +784,92 @@ export default function AgentStudio() {
 
   // ---------------- Memory / Insights ----------------
   function MemoryView() {
-    if (!graph) return <div className="card small muted">Loading your career graph…</div>;
+    if (!graph) return <div className="glass agent"><Orb /><div><p>Opening what I know about you…</p></div></div>;
     const L = (id: string) => graph.labels[id] || id;
-    const list = graph.graph.skills.filter((s) => graph.cats[s.id] !== "domain").sort((a, b) => b.years - a.years || +b.listed - +a.listed);
+    const list = graph.graph.skills.filter((s) => graph.cats[s.id] !== "domain").sort((a, b) => b.years - a.years || b.lines - a.lines || +b.listed - +a.listed);
     const ev = list.filter((s) => s.lines), thin = list.filter((s) => !s.lines);
-    const Row = (s: GraphSkill) => <button key={s.id} className="skillrow" onClick={() => openSheet(<><h3>{L(s.id)}</h3><div className="xs muted" style={{ marginBottom: 10 }}>{s.years} years · {s.lines} lines{s.cert ? " · certified" : ""}</div>
-      {s.evidence.map((e, i) => <div key={i} className="card" style={{ padding: 12, marginBottom: 8 }}><div className="small">{e.text}</div><div className="xs muted" style={{ marginTop: 4 }}>{e.org} · {e.when}</div></div>)}
-      {!s.evidence.length && <div className="small muted">No project line yet. Add one in My CV to make this strong evidence.</div>}</>)}>
-      <div className="grow"><div className="small" style={{ fontWeight: 600 }}>{L(s.id)}</div><div className="xs muted">{s.lines ? [...new Set(s.roles.map((r) => r.split(" ")[0]))].join(" · ") : s.cert ? "certification" : "listed in skills"}</div></div>
-      <span className="yrs">{s.years ? `${s.years}y` : "–"}</span><div style={{ width: 60 }} className="bar"><i style={{ width: `${Math.min(100, (s.years / 8) * 100)}%`, background: "hsl(205,85%,65%)" }} /></div></button>;
+    const proofPct = list.length ? Math.round((ev.length / list.length) * 100) : 0;
+    const C = 2 * Math.PI * 58, R = C * (1 - proofPct / 100);
+    const facts = mem?.facts || [], terms = mem?.terms || [];
+    const cv = cvPub;
+    const certN = cv?.certs.length ?? graph.graph.skills.filter((s) => s.cert).length;
+    const level = (s: GraphSkill) => s.years >= 5 && s.lines >= 3 ? ["Expert", "ex"] : s.years >= 2 && s.lines >= 2 ? ["Strong", ""] : s.lines ? ["Used", ""] : s.cert ? ["Certified", "pj"] : ["Listed", "ln"];
+    const now = (s: GraphSkill) => s.evidence.some((e) => /present|now|ongoing/i.test(e.when));
+    const initials = (org: string) => org.replace(/\b(the|bv|b\.v\.|nv|n\.v\.|ltd|inc)\b/gi, "").split(/[\s\-&·]+/).filter(Boolean).map((w) => w[0]).slice(0, 2).join("").toUpperCase();
+    const HUES = ["#ff6200", "#2d6cdf", "#c8102e", "#0f9d8a", "#0066a1", "#8e44ad", "#d35400"];
+    const proof = (s: GraphSkill) => openSheet(<>
+      <h3>{L(s.id)}</h3>
+      <div className="xs muted" style={{ marginBottom: 12 }}>Why I rate this <b style={{ color: "#fff" }}>{level(s)[0]}</b>. Every line below is from your CV.</div>
+      <div className="m4g">
+        <div className="m4"><small>How long</small><b>{s.years ? `${s.years} years` : "–"}</b></div>
+        <div className="m4"><small>Last used</small><b>{now(s) ? "Now" : s.evidence[0]?.when?.split(/[–-]/).pop()?.trim() || "–"}</b></div>
+        <div className="m4"><small>Where</small><b>{[...new Set(s.roles.map((r) => r.split(" ")[0]))].length || 0} role{[...new Set(s.roles.map((r) => r.split(" ")[0]))].length === 1 ? "" : "s"}</b></div>
+        <div className="m4"><small>Proof</small><b>{s.lines} line{s.lines === 1 ? "" : "s"}{s.cert ? " · cert" : ""}</b></div>
+      </div>
+      {s.evidence.map((e, i) => <div key={i} className="ev"><span className="tile" style={{ background: "rgba(255,255,255,.1)" }}>📄</span><div className="grow"><div className="small">{e.text}</div><div className="xs muted" style={{ marginTop: 3 }}>{e.org} · {e.when} · <span style={{ color: "#79f2bd" }}>✓ from your CV</span></div></div></div>)}
+      {!s.evidence.length && <div className="small muted">No project line yet. Add one in My CV and this becomes strong proof.</div>}
+      <button className="btn full" style={{ marginTop: 14 }} onClick={() => { close(); go("mycv"); }}>Not right? Fix it in My CV</button>
+    </>);
+    const feed: { k: string; ic: string; bg: string; t: ReactNode; s: string; at: string; rm: () => void }[] = [
+      ...facts.map((f) => ({ k: `f:${f.key}`, ic: f.v === "no" || f.v === "reject" ? "🙅" : f.kind === "judge" ? "🔍" : "💬", bg: f.v === "no" || f.v === "reject" ? "rgba(255,107,139,.2)" : "rgba(79,134,234,.22)",
+        t: <>{{ yes: "You have", little: "You have a little", no: "Not yet:", accept: "Proof found for", reject: "Not proof for" }[f.v]} <b>{f.term}</b></>,
+        s: `${f.line || f.quote || f.notes || ""}`.slice(0, 110) || `${f.org ? f.org + " · " : ""}from ${f.job || "a job"}`, at: f.at,
+        rm: () => api("/api/cv/engine/memory", "DELETE", { key: f.key }).then(() => { loadMem(); toast("Forgotten: the next job will ask again"); }, fail) })),
+      ...terms.map((t) => ({ k: `t:${t.term}`, ic: t.lang === "nl" ? "🇳🇱" : "📚", bg: "rgba(123,92,240,.26)",
+        t: <>{t.status === "approved" ? "Learned" : "Ignoring"} <b>{t.term}</b>{t.mapsTo ? <> = {t.label}</> : null}</>,
+        s: `${t.mapsTo ? "Another name for a skill I know" : `${t.label} · ${t.cat}`}${t.auto ? ` · learned on my own${t.lang === "nl" ? " from a Dutch job" : ""}` : " · you approved it"}`, at: t.at,
+        rm: () => api("/api/cv/engine/memory", "DELETE", { term: t.term }).then(() => { loadMem(); toast("Removed from what I know"); }, fail) })),
+    ].sort((a, b) => (b.at || "").localeCompare(a.at || ""));
+    const shown = memAll ? feed : feed.slice(0, 5);
     return <>
-      <div className="memhero glass"><Orb s={64} /><div className="grow"><b>What I know about you</b><div className="small" style={{ color: "#d7d0f5", marginTop: 4 }}>{ev.length} skills with proof across {graph.graph.roles} roles and {graph.graph.totalYears}+ years{mem ? `, ${mem.facts.length} answer${mem.facts.length === 1 ? "" : "s"} remembered and ${mem.terms.length} word${mem.terms.length === 1 ? "" : "s"} learned` : ""}. Learned from your published CV and your answers: publish in My CV and I update.</div></div></div>
-      <div className="sec">Where I learn from</div>
-      <div className="list"><div className="li"><span style={{ fontSize: 19 }}>📄</span><div className="grow"><div className="small" style={{ fontWeight: 600 }}>Your published CV</div><div className="xs muted">Roles, projects, skills, certificates, education</div></div><span className="badge b-ok">✓ {graph.graph.achievements} lines</span></div>
-        <div className="li"><span style={{ fontSize: 19 }}>💬</span><div className="grow"><div className="small" style={{ fontWeight: 600 }}>Your answers</div><div className="xs muted">From “Close the gaps”, reused on every job</div></div><span className="badge b-ok">✓ {mem?.facts.length ?? 0}</span></div>
-        <div className="li"><span style={{ fontSize: 19 }}>🌐</span><div className="grow"><div className="small" style={{ fontWeight: 600 }}>h2ganesh.com and other links</div><div className="xs muted">Coming in the memory update</div></div><span className="badge b-mut">next</span></div></div>
-      <div className="sec">Skill strength · proven in your experience</div><div className="list">{ev.map(Row)}</div>
-      <div className="sec">Listed, but no project line yet</div><div className="list">{thin.map(Row)}</div>
-      <div className="sec">🧠 What I&apos;ve learned from you</div>
-      {!mem ? <div className="card small muted">Loading…</div> : !mem.facts.length && !mem.terms.length ? <div className="card small muted">Nothing yet. Answer the gaps for a job and your answers appear here.</div> : <>
-        {mem.facts.length > 0 && <div className="list">{mem.facts.map((f) => <div key={f.key} className="li"><div className="grow"><div className="small" style={{ fontWeight: 600 }}>{f.term} <span className={`badge ${f.v === "no" || f.v === "reject" ? "b-warn" : "b-ok"}`}>{{ yes: "yes", little: "a little", no: "not yet", accept: "evidence", reject: "no" }[f.v]}</span></div>
-          <div className="xs muted">{f.line || f.quote || ""}</div><div className="xs muted">{f.org ? `${f.org} · ` : ""}from {f.job || "a job"} · {new Date(f.at).toLocaleDateString()}</div></div>
-          <button className="xs" style={{ color: "var(--bad)" }} onClick={() => api("/api/cv/engine/memory", "DELETE", { key: f.key }).then(() => { loadMem(); toast("Forgotten: the next job will ask again"); })}>forget</button></div>)}</div>}
-        {mem.terms.length > 0 && <><div className="xs muted" style={{ margin: "4px 4px 8px" }}>Dictionary terms you approved or ignored</div><div className="list">{mem.terms.map((t) => <div key={t.term} className="li"><div className="grow"><div className="small" style={{ fontWeight: 600 }}>{t.term} <span className={`badge ${t.status === "approved" ? "b-ok" : "b-mut"}`}>{t.status}</span></div><div className="xs muted">{t.mapsTo ? `means ${t.label}` : `${t.label} · ${t.cat}`}{t.auto ? ` · learned by itself${t.lang === "nl" ? " from a Dutch job" : ""}` : ""}</div></div>
-          <button className="xs" style={{ color: "var(--bad)" }} onClick={() => api("/api/cv/engine/memory", "DELETE", { term: t.term }).then(() => { loadMem(); toast("Removed from the dictionary"); })}>remove</button></div>)}</div></>}
-      </>}
+      <div className="memtop">
+        <div className="bigr"><svg viewBox="0 0 130 130" width="130" height="130"><circle cx="65" cy="65" r="58" stroke="rgba(255,255,255,.1)" strokeWidth="7" fill="none" /><circle cx="65" cy="65" r="58" stroke="url(#memg)" strokeWidth="7" fill="none" strokeLinecap="round" strokeDasharray={C} strokeDashoffset={R} /><defs><linearGradient id="memg"><stop offset="0" stopColor="#3ddc97" /><stop offset="1" stopColor="#7b5cf0" /></linearGradient></defs></svg>
+          <div className="orb big"><b>{proofPct}%</b></div></div>
+        <h2>{proofPct >= 80 ? "I know you well" : proofPct >= 50 ? "I know you quite well" : "I'm still learning you"}</h2>
+        <p>{proofPct}% of your skills have real proof in your career. Everything here comes from your published CV and your answers.</p>
+        <div className="kpis"><div className="kpi"><b style={{ color: "#79f2bd" }}>{ev.length}</b><small>skills with proof</small></div><div className="kpi"><b>{facts.length}</b><small>answers remembered</small></div><div className="kpi"><b>{terms.length}</b><small>words learned</small></div></div>
+      </div>
+
+      <div className="asec"><b>Where I learn from</b><span className="xs muted">updates when you publish</span></div>
+      <div className="glass mlist">
+        <div className="mrow"><span className="tile" style={{ background: "rgba(61,220,151,.18)" }}>📄</span><div className="grow"><div className="t1">Your published CV</div><div className="t2">{graph.graph.roles} roles · {graph.graph.totalYears}+ years</div></div><span className="pill p-ok">✓ {graph.graph.achievements} lines</span></div>
+        <div className="mrow"><span className="tile" style={{ background: "rgba(79,134,234,.22)" }}>💬</span><div className="grow"><div className="t1">Your answers</div><div className="t2">From “Close the gaps”, reused on every job</div></div><span className="pill p-ok">✓ {facts.length}</span></div>
+        <div className="mrow"><span className="tile" style={{ background: "rgba(247,201,72,.17)" }}>🎓</span><div className="grow"><div className="t1">Certificates &amp; education</div><div className="t2">{cv ? cv.certs.slice(0, 2).map((c) => c.name.replace(/^Microsoft Certified:\s*/i, "")).join(" · ") || "None listed" : "From your CV"}</div></div><span className="pill p-ok">✓ {certN}</span></div>
+        <div className="mrow"><span className="tile" style={{ background: "rgba(123,92,240,.26)" }}>🌐</span><div className="grow"><div className="t1">h2ganesh.com and other links</div><div className="t2">Your portfolio projects · coming next</div></div><span className="pill p-m">next</span></div>
+      </div>
+
+      {feed.length > 0 && <><div className="asec"><b>Learned from you</b>{feed.length > 5 && <button onClick={() => setMemAll(!memAll)}>{memAll ? "Show less" : `All ${feed.length} ›`}</button>}</div>
+        <div className="glass mlist">{shown.map((x) => <div key={x.k} className="mrow">
+          <span className="tile" style={{ background: x.bg }}>{x.ic}</span>
+          <div className="grow" style={{ minWidth: 0 }}><div className="t1 wrap">{x.t}</div><div className="t2 wrap">{x.s}</div></div>
+          <button className="xbtn" aria-label="Forget this" onClick={x.rm}>✕</button></div>)}</div>
+        <div className="xs muted" style={{ margin: "-4px 6px 4px" }}>Something wrong? Tap ✕ and I forget it.</div></>}
+
+      {cv && cv.jobs.length > 0 && <><div className="asec"><b>Your career</b><span className="xs muted">tap to open</span></div>
+        <div className="glass career">{cv.jobs.map((j, i) => {
+          const open = memOpen === i;
+          const sk = ev.filter((s) => s.evidence.some((e) => e.org && j.org && (e.org.toLowerCase().includes(j.org.toLowerCase().split(" ")[0]) || j.org.toLowerCase().includes(e.org.toLowerCase().split(" ")[0])))).slice(0, 8);
+          return <div key={i} className={`emp ${open ? "open" : ""}`} role="button" onClick={() => setMemOpen(open ? -1 : i)}>
+            <div className="eh"><span className="lg" style={{ background: HUES[i % HUES.length] }}>{initials(j.org) || "•"}</span>
+              <div className="grow" style={{ minWidth: 0 }}><b>{j.role}</b><small>{j.org}{j.location ? ` · ${j.location}` : ""}</small></div>
+              <span className="yr">{j.when.replace(/\s*[–-]\s*/, "\n")}</span></div>
+            {open && <div className="ed">
+              {j.bullets.filter((b) => b.trim()).slice(0, 4).map((b, k) => <div key={k} className="bl">{b}</div>)}
+              {sk.length > 0 && <div className="tags" style={{ marginTop: 8 }}>{sk.map((s) => <span key={s.id} className="tag sm">{L(s.id)}</span>)}</div>}
+            </div>}
+          </div>; })}
+          {cv.education.map((e, i) => <div key={`e${i}`} className="emp"><div className="eh"><span className="lg" style={{ background: "#5b4bd8" }}>🎓</span><div className="grow" style={{ minWidth: 0 }}><b>{e.name}</b><small>{e.meta}</small></div></div></div>)}
+        </div></>}
+
+      <div className="asec"><b>Skill strength</b><span className="xs muted">worked out from proof</span></div>
+      <div className="glass mlist">{ev.slice(0, memAllSk ? ev.length : 10).map((s) => { const [lv, cls] = level(s); return <button key={s.id} className="skr" onClick={() => proof(s)}>
+        <span className="n">{L(s.id)}</span><span className="sbar"><i style={{ width: `${Math.min(100, Math.max(8, (s.years / 8) * 100))}%` }} /></span><span className={`lv ${cls}`}>{lv}</span><span className="chev">›</span></button>; })}</div>
+      {ev.length > 10 && <button className="btn sm full" style={{ marginBottom: 12 }} onClick={() => setMemAllSk(!memAllSk)}>{memAllSk ? "Show fewer" : `Show all ${ev.length} skills`}</button>}
+
+      {thin.length > 0 && <><div className="asec"><b>Listed, no proof yet</b><span className="xs muted">add a project line to prove them</span></div>
+        <div className="glass card2"><div className="tags">{thin.map((s) => <button key={s.id} className="tag" onClick={() => proof(s)}>{L(s.id)}<em>{s.cert ? "certified" : "listed"}</em></button>)}</div></div></>}
+
+      <button className="glass agent" style={{ width: "100%", textAlign: "left" }} onClick={() => go("mycv")}><Orb s={34} /><div className="grow"><p><b>Something new?</b> Add it to your CV and publish. I learn from it straight away.</p><small style={{ color: "#b9a8ff" }}>Open My CV ›</small></div></button>
     </>;
   }
   function InsightsView() {
@@ -1135,7 +1201,7 @@ export default function AgentStudio() {
           </div>
           {jobFlow && <div className="prog">{[0, 1, 2].map((i) => <i key={i} className={step >= i ? "on" : ""} />)}</div>}
         </header>
-        {screen === "mycv" ? <CvEditorTab toast={toast} setSheet={openSheet} close={close} onPublished={() => setGraph(null)} /> : <main className="scroll" ref={scrollRef}>{views[screen]()}</main>}
+        {screen === "mycv" ? <CvEditorTab toast={toast} setSheet={openSheet} close={close} onPublished={() => { setGraph(null); setCvPub(null); }} /> : <main className="scroll" ref={scrollRef}>{views[screen]()}</main>}
         {cta && <div className="cta">{cta}</div>}
         {isRoot && <div className="askbar" role="button" onClick={() => openCompose()}>
           <span className="ph">Ask me, or paste a job…</span>
