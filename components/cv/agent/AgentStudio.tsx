@@ -78,6 +78,8 @@ export default function AgentStudio() {
   const [memOpen, setMemOpen] = useState(0);
   const [memAll, setMemAll] = useState(false);
   const [memAllSk, setMemAllSk] = useState(false);
+  const [goalAll, setGoalAll] = useState(false);
+  const [goalDone, setGoalDone] = useState<Record<string, "add" | "drop">>({}); // added in the draft this session, counts once published
   const [pushOn, setPushOn] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);
   const toastT = useRef<number>();
@@ -826,9 +828,37 @@ export default function AgentStudio() {
         <div className="bigr"><svg viewBox="0 0 130 130" width="130" height="130"><circle cx="65" cy="65" r="58" stroke="rgba(255,255,255,.1)" strokeWidth="7" fill="none" /><circle cx="65" cy="65" r="58" stroke="url(#memg)" strokeWidth="7" fill="none" strokeLinecap="round" strokeDasharray={C} strokeDashoffset={R} /><defs><linearGradient id="memg"><stop offset="0" stopColor="#3ddc97" /><stop offset="1" stopColor="#7b5cf0" /></linearGradient></defs></svg>
           <div className="orb big"><b>{proofPct}%</b></div></div>
         <h2>{proofPct >= 80 ? "I know you well" : proofPct >= 50 ? "I know you quite well" : "I'm still learning you"}</h2>
-        <p>{proofPct}% of your skills have real proof in your career. Everything here comes from your published CV and your answers.</p>
+        <p>{thin.length ? <>{ev.length} of your {list.length} skills have real proof in your career. Prove the other {thin.length} and I know you 100%.</> : <>Every skill on your CV has real proof in your career.</>}</p>
         <div className="kpis"><div className="kpi"><b style={{ color: "#79f2bd" }}>{ev.length}</b><small>skills with proof</small></div><div className="kpi"><b>{facts.length}</b><small>answers remembered</small></div><div className="kpi"><b>{terms.length}</b><small>words learned</small></div></div>
       </div>
+
+      {thin.length > 0 && (() => {
+        const asked: Record<string, number> = {};
+        graph.jobs.forEach((j) => new Set(j.reqs).forEach((r) => (asked[r] = (asked[r] || 0) + 1)));
+        const todo = [...thin].sort((a, b) => (asked[b.id] || 0) - (asked[a.id] || 0) || +b.cert - +a.cert);
+        const left = todo.filter((s) => !goalDone[s.id]).length;
+        const adds = Object.values(goalDone).filter((v) => v === "add").length, drops = Object.values(goalDone).filter((v) => v === "drop").length;
+        const after = list.length - drops ? Math.min(100, Math.round(((ev.length + adds) / (list.length - drops)) * 100)) : 100;
+        const step = Math.max(1, Math.round(100 / list.length));
+        const rows = (goalAll ? todo : todo.slice(0, 5));
+        const done = (id: string, v: "add" | "drop") => setGoalDone((g) => ({ ...g, [id]: v }));
+        return <div className="glass goal">
+          <div className="gk">🎯 Get to 100%</div>
+          <h3>{left ? `${left} skill${left === 1 ? "" : "s"} need${left === 1 ? "s" : ""} one line of proof` : "All done · publish to reach 100%"}</h3>
+          <div className="gs">They&apos;re on your CV, but no job line shows you used them.{graph.jobs.length ? " Most asked-for first: each one also lifts your job scores." : ""}</div>
+          <div className="gtrack"><i className="a" style={{ width: `${proofPct}%` }} /><i className="b" style={{ width: `${Math.max(0, after - proofPct)}%` }} /></div>
+          <div className="gtl"><span>{proofPct}% now{adds || drops ? ` · ${after}% after you publish` : ""}</span><span>100%</span></div>
+          <div style={{ marginTop: 8 }}>{rows.map((s) => { const st = goalDone[s.id]; const n = asked[s.id] || 0;
+            return <div key={s.id} className={`git ${st ? "done" : ""}`}>
+              <div className="grow" style={{ minWidth: 0 }}><div className="n">{L(s.id)}</div>
+                <small>{st === "add" ? "✓ added to your CV draft · publish to count" : st === "drop" ? "✓ taken off your skills list in the draft" : n ? `asked in ${n} of your jobs` : s.cert ? "certified, no work line yet" : "on your CV, no work line yet"}</small></div>
+              {!st && <span className="gplus">+{step}%</span>}
+              {st === "drop" ? null : <button onClick={() => openSheet(<ProofSheet skill={L(s.id)} asked={n} jobs={cvPub?.jobs || []} toast={toast} close={close} onDone={(v) => done(s.id, v)} />)}>{st ? "Edit" : "Add proof"}</button>}
+            </div>; })}</div>
+          {todo.length > 5 && <button className="gmore" onClick={() => setGoalAll(!goalAll)}>{goalAll ? "Show fewer" : `Show all ${todo.length}`}</button>}
+          <div className="ghint">🌐 <span>Projects on <b>h2ganesh.com</b> will count on their own once I can read your portfolio (next update).</span></div>
+        </div>;
+      })()}
 
       <div className="asec"><b>Where I learn from</b><span className="xs muted">updates when you publish</span></div>
       <div className="glass mlist">
@@ -866,8 +896,6 @@ export default function AgentStudio() {
         <span className="n">{L(s.id)}</span><span className="sbar"><i style={{ width: `${Math.min(100, Math.max(8, (s.years / 8) * 100))}%` }} /></span><span className={`lv ${cls}`}>{lv}</span><span className="chev">›</span></button>; })}</div>
       {ev.length > 10 && <button className="btn sm full" style={{ marginBottom: 12 }} onClick={() => setMemAllSk(!memAllSk)}>{memAllSk ? "Show fewer" : `Show all ${ev.length} skills`}</button>}
 
-      {thin.length > 0 && <><div className="asec"><b>Listed, no proof yet</b><span className="xs muted">add a project line to prove them</span></div>
-        <div className="glass card2"><div className="tags">{thin.map((s) => <button key={s.id} className="tag" onClick={() => proof(s)}>{L(s.id)}<em>{s.cert ? "certified" : "listed"}</em></button>)}</div></div></>}
 
       <button className="glass agent" style={{ width: "100%", textAlign: "left" }} onClick={() => go("mycv")}><Orb s={34} /><div className="grow"><p><b>Something new?</b> Add it to your CV and publish. I learn from it straight away.</p><small style={{ color: "#b9a8ff" }}>Open My CV ›</small></div></button>
     </>;
@@ -1319,6 +1347,57 @@ function Confirm({ title, text, ok, onOk, onCancel, danger }: { title: string; t
     <button className="btn primary full" style={danger ? { background: "rgba(255,107,125,.9)", borderColor: "rgba(255,255,255,.25)" } : undefined} onClick={onOk}>{ok}</button><button className="btn full" style={{ marginTop: 10 }} onClick={onCancel}>Cancel</button></>;
 }
 /** Jobs › ⚙︎ Filters: places and score in one sheet */
+/** Add one line of proof for a skill to the CV draft (never publishes), or take the skill off the list. */
+function ProofSheet({ skill, asked, jobs, toast, close, onDone }: { skill: string; asked: number; jobs: CvJob[]; toast: (m: string) => void; close: () => void; onDone: (v: "add" | "drop") => void }) {
+  const [role, setRole] = useState(0);
+  const [text, setText] = useState("");
+  const [busy, setBusy] = useState(false);
+  const norm = (x: string) => x.toLowerCase().replace(/[^a-z0-9#+]/g, "");
+  const edit = async (fn: (d: CvData) => string | null, ok: (m: string) => void) => {
+    setBusy(true);
+    try {
+      const { draft } = await api<{ draft: CvData }>("/api/cv");
+      const err = fn(draft);
+      if (err) { toast(err); setBusy(false); return; }
+      await api("/api/cv", "PUT", { draft });
+      close(); ok("");
+    } catch (e) { toast(`Save failed: ${(e as Error).message}`); setBusy(false); }
+  };
+  const add = () => {
+    let line = text.trim().replace(/\s+/g, " ");
+    if (line.length < 8) { toast("Write a short line about what you did"); return; }
+    line = line[0].toUpperCase() + line.slice(1);
+    if (!norm(line).includes(norm(skill))) line = line.replace(/[.\s]+$/, "") + ` (${skill})`;
+    if (!/[.!?]$/.test(line)) line += ".";
+    const j = jobs[role];
+    edit((d) => {
+      const i = d.jobs.findIndex((x) => x.org === j?.org && x.role === j?.role);
+      const k = i >= 0 ? i : Math.min(role, d.jobs.length - 1);
+      if (k < 0) return "Add a job in My CV first";
+      d.jobs[k].bullets = [...d.jobs[k].bullets.filter((b) => b.trim()), line];
+      return null;
+    }, () => { onDone("add"); toast(`Added to ${j?.org || "your CV"} in your draft · publish in My CV to count`); });
+  };
+  const drop = () => edit((d) => {
+    let hit = false;
+    d.skills = d.skills.map((g) => ({ ...g, items: g.items.filter((it) => { const m = norm(it) === norm(skill); if (m) hit = true; return !m; }) }));
+    return hit ? null : `I couldn't find “${skill}” in your skills list. Remove it in My CV.`;
+  }, () => { onDone("drop"); toast(`${skill} comes off your skills list in the draft`); });
+  return <>
+    <h3>{skill}</h3>
+    <div className="xs muted" style={{ margin: "4px 0 10px", lineHeight: 1.4 }}>{asked ? `Asked in ${asked} of your jobs. ` : ""}Where did you use it? One line in your own words is enough.</div>
+    {jobs.length > 0 ? <><div className="xs muted" style={{ fontWeight: 600, margin: "6px 2px 7px" }}>Where</div>
+      <div className="fch">{jobs.map((j, i) => <button key={i} className={role === i ? "on" : ""} onClick={() => setRole(i)}>{j.org}{i < 3 || jobs.filter((x) => x.org === j.org).length > 1 ? ` · ${j.role}` : ""}</button>)}</div></>
+      : <div className="small muted">Loading your roles…</div>}
+    <div className="xs muted" style={{ fontWeight: 600, margin: "12px 2px 7px" }}>What did you do with it?</div>
+    <textarea className="in" rows={3} value={text} onChange={(e) => setText(e.target.value)} placeholder="e.g. built pipelines that load client files into the data lake every night" />
+    <div className="row" style={{ gap: 8, marginTop: 14 }}>
+      <button className="btn grow" disabled={busy} onClick={drop}>Haven&apos;t used it at work</button>
+      <button className="btn primary grow" disabled={busy || !jobs.length} onClick={add}>{busy ? "Saving…" : "Add to my CV"}</button>
+    </div>
+    <div className="xs muted" style={{ textAlign: "center", marginTop: 10 }}>🔒 Goes into your CV draft. Nothing is public until you publish in My CV.</div>
+  </>;
+}
 function FilterSheet({ places, scores, place, score, onApply, onAdd }: { places: [string, string][]; scores: [string, string, undefined][]; place: string; score: string; onApply: (p: string, s: string) => void; onAdd: () => void }) {
   const [p, setP] = useState(place), [s, setS] = useState(score);
   return <><h3>Filters</h3>

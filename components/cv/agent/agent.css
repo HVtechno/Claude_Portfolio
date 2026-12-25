@@ -196,3 +196,24 @@
 .cs.ag .fch { display: flex; flex-wrap: wrap; gap: 7px; }
 .cs.ag .fch button { border: .5px solid var(--line); background: rgba(255, 255, 255, .08); font-size: 14px; font-weight: 600; padding: 9px 13px; border-radius: 100px; }
 .cs.ag .fch button.on { background: var(--g); border-color: transparent; color: #fff; }
+
+/* Memory: get to 100% */
+.cs.ag .goal { padding: 16px; margin: 14px 0 4px; border: .5px solid rgba(247,201,72,.5); background: linear-gradient(160deg, rgba(247,201,72,.17), rgba(123,92,240,.12) 55%, rgba(255,255,255,.05)); }
+.cs.ag .goal .gk { font-size: 11.5px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; color: #ffd98a; }
+.cs.ag .goal h3 { font-size: 19px; font-weight: 800; margin: 6px 0 3px; letter-spacing: -.01em; }
+.cs.ag .goal .gs { font-size: 13.5px; color: #e6defa; line-height: 1.4; }
+.cs.ag .gtrack { height: 10px; border-radius: 6px; background: rgba(255,255,255,.12); overflow: hidden; margin: 12px 0 6px; display: flex; }
+.cs.ag .gtrack i { display: block; height: 100%; }
+.cs.ag .gtrack .a { background: linear-gradient(90deg, #3ddc97, #7b5cf0); }
+.cs.ag .gtrack .b { background: repeating-linear-gradient(45deg, rgba(247,201,72,.6) 0 6px, rgba(247,201,72,.3) 6px 12px); transition: width .6s; }
+.cs.ag .gtl { display: flex; justify-content: space-between; font-size: 12px; color: var(--mut, rgba(235,235,255,.6)); font-weight: 600; }
+.cs.ag .git { display: flex; align-items: center; gap: 10px; padding: 11px 0; border-top: .5px solid rgba(255,255,255,.12); }
+.cs.ag .git:first-child { border-top: 0; }
+.cs.ag .git .n { font-weight: 700; font-size: 15px; }
+.cs.ag .git small { display: block; color: rgba(235,235,255,.6); font-size: 12px; margin-top: 2px; }
+.cs.ag .gplus { flex: none; font-size: 11.5px; font-weight: 800; color: #79f2bd; background: rgba(61,220,151,.14); padding: 3px 7px; border-radius: 99px; }
+.cs.ag .git button { flex: none; border: 0; border-radius: 12px; padding: 8px 11px; font-size: 13px; font-weight: 700; color: #fff; background: linear-gradient(135deg, #7b5cf0, #4f86ea); }
+.cs.ag .git.done button { background: rgba(61,220,151,.18); color: #79f2bd; }
+.cs.ag .gmore { display: block; width: 100%; margin-top: 6px; border: 0; background: rgba(255,255,255,.08); color: #fff; font-size: 14px; font-weight: 600; padding: 11px; border-radius: 14px; }
+.cs.ag .ghint { display: flex; gap: 9px; align-items: flex-start; font-size: 12.5px; color: #cfc9ea; line-height: 1.4; margin-top: 12px; padding-top: 12px; border-top: .5px solid rgba(255,255,255,.12); }
+.cs.ag .ghint b { color: #fff; }
