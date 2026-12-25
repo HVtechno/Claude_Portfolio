@@ -268,9 +268,22 @@ export default function AgentStudio() {
       toast("Searching now… results in about a minute");
       if (feed) setFeed({ ...feed, running: true });
       let n = 0;
-      const tick = async () => { n++; const r = await api<FeedState>("/api/cv/engine/feed").catch(() => null); if (r) setFeed(r); if (r?.running && n < 16) window.setTimeout(tick, 10000); else if (r) toast(`Search done · ${r.settings.lastRun?.added ?? 0} new jobs checked`); };
+      const tick = async () => { n++; const r = await api<FeedState>("/api/cv/engine/feed").catch(() => null); if (r) setFeed(r); if (r?.running && n < 16) window.setTimeout(tick, 10000); else if (r) showWindow(r); };
       window.setTimeout(tick, 12000);
     } catch (e) { fail(e); }
+  }
+  /** after a search: every job posted inside the look-back window (also ones found by earlier searches), not only the new ones */
+  async function showWindow(r: FeedState) {
+    const lb = r.settings.lookback || "24h";
+    const ms = lb === "1h" ? 36e5 : lb === "7d" ? 7 * 864e5 : 864e5;
+    const label = lb === "1h" ? "the last hour" : lb === "7d" ? "the last 7 days" : "the last 24 hours";
+    const wk = (await api<{ jobs: FeedLite[] }>("/api/cv/engine/feed?range=week").catch(() => null))?.jobs;
+    if (wk) setFeedWeek(wk);
+    const all = [...new Map([...(wk || []), ...r.jobs].map((j) => [j.id, j])).values()];
+    const n = all.filter((j) => j.status !== "dismissed" && !j.closed && Date.parse(j.posted_at || j.found_at) >= Date.now() - ms).length;
+    const added = r.settings.lastRun?.added ?? 0;
+    toast(`Search done · ${n} job${n === 1 ? "" : "s"} from ${label}${added ? ` · ${added} new` : ""}`);
+    setJWhen(lb === "7d" ? "week" : "today"); setJScore("all"); setJPlace("all");
   }
   async function enablePush() {
     if (!feed) return;
