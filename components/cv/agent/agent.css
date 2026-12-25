@@ -165,3 +165,34 @@
 .cs.ag .m4 b { display: block; font-size: 15px; margin-top: 2px; }
 .cs.ag .ev { display: flex; gap: 10px; padding: 10px 0; border-top: .5px solid var(--line); }
 .cs.ag .ev:first-of-type { border-top: 0; }
+
+/* ---- Today v2: header, iPhone-style notification ---- */
+.cs.ag .eye { font-size: 12px; font-weight: 700; letter-spacing: .09em; text-transform: uppercase; color: rgba(235, 240, 255, .55); margin: 4px 4px 0; }
+.cs.ag .trow { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 2px 4px 14px; }
+.cs.ag .trow h2 { font-size: 27px; font-weight: 800; letter-spacing: -.03em; line-height: 1.15; margin: 0; }
+.cs.ag .ntf { position: relative; z-index: 1; padding: 12px 14px 13px; border-radius: 22px; background: rgba(58, 52, 92, .55); backdrop-filter: blur(30px) saturate(170%); -webkit-backdrop-filter: blur(30px) saturate(170%); border: .5px solid rgba(255, 255, 255, .2); box-shadow: 0 10px 30px rgba(0, 0, 0, .3); animation: ag-pop .6s cubic-bezier(.2, .9, .3, 1.15) both; }
+@keyframes ag-pop { from { opacity: 0; transform: translateY(-12px) scale(.97); } }
+.cs.ag .ntf .hd { display: flex; align-items: center; gap: 7px; font-size: 12.5px; color: rgba(235, 235, 255, .7); font-weight: 600; letter-spacing: .02em; }
+.cs.ag .ntf .hd .appic { width: 20px; height: 20px; border-radius: 6px; font-size: 8px; }
+.cs.ag .ntf .hd span:last-child { margin-left: auto; font-weight: 500; }
+.cs.ag .ntf b.t { display: block; font-size: 15.5px; margin-top: 8px; }
+.cs.ag .ntf p { font-size: 14.5px; line-height: 1.35; margin: 2px 0 0; color: #ebe8ff; }
+.cs.ag .ntf .meta { display: flex; align-items: center; gap: 6px; color: #79f2bd; font-size: 12.5px; font-weight: 600; margin-top: 8px; }
+.cs.ag .ntf.off .meta { color: #ffbe82; } .cs.ag .ntf.off .dot { background: #ff9f43; box-shadow: 0 0 8px #ff9f43; }
+.cs.ag .nstack { height: 10px; margin: 0 14px 12px; border-radius: 0 0 18px 18px; background: rgba(58, 52, 92, .35); border: .5px solid rgba(255, 255, 255, .12); border-top: 0; }
+.cs.ag .earlier { display: flex; align-items: center; gap: 10px; width: 100%; padding: 12px 14px; border-radius: 18px; border: 1px dashed rgba(255, 255, 255, .22); color: #d7d0f5; font-size: 14px; font-weight: 600; text-align: left; margin: 2px 0 6px; }
+.cs.ag .earlier i { font-style: normal; margin-left: auto; color: #b9a8ff; }
+
+/* ---- Jobs v2: one line + filter sheet ---- */
+.cs.ag .one { display: flex; gap: 8px; align-items: center; margin-bottom: 10px; }
+.cs.ag .segc { flex: 1; display: flex; background: rgba(255, 255, 255, .07); border: .5px solid var(--line); border-radius: 14px; padding: 3px; min-width: 0; }
+.cs.ag .segc button { flex: 1; color: var(--muted); font-size: 13px; font-weight: 600; padding: 8px 2px; border-radius: 11px; white-space: nowrap; }
+.cs.ag .segc button.on { background: rgba(255, 255, 255, .17); color: #fff; box-shadow: 0 2px 8px rgba(0, 0, 0, .2); }
+.cs.ag .fbtn { flex: none; position: relative; border: .5px solid var(--line); background: rgba(255, 255, 255, .07); font-size: 13px; font-weight: 700; padding: 9px 12px; border-radius: 14px; }
+.cs.ag .fbtn.on { background: var(--g); border-color: transparent; color: #fff; }
+.cs.ag .fbtn i { font-style: normal; position: absolute; top: -6px; right: -6px; min-width: 18px; height: 18px; border-radius: 9px; background: #ff4d6d; color: #fff; font-size: 10.5px; display: grid; place-items: center; padding: 0 4px; }
+.cs.ag .xclear { flex: none; background: rgba(255, 255, 255, .1); border-radius: 100px; font-size: 12px; font-weight: 600; padding: 5px 10px; }
+.cs.ag .fsl { font-size: 12.5px; color: var(--muted); font-weight: 600; letter-spacing: .05em; text-transform: uppercase; margin: 16px 2px 8px; }
+.cs.ag .fch { display: flex; flex-wrap: wrap; gap: 7px; }
+.cs.ag .fch button { border: .5px solid var(--line); background: rgba(255, 255, 255, .08); font-size: 14px; font-weight: 600; padding: 9px 13px; border-radius: 100px; }
+.cs.ag .fch button.on { background: var(--g); border-color: transparent; color: #fff; }

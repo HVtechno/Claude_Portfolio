@@ -68,9 +68,14 @@ export async function linkedinSearch(keywords: string, opt: { location?: string;
   })).filter((j) => j.id && j.title);
 }
 /** full description of one LinkedIn posting */
+let fieldsLogged = false;
 export async function linkedinJob(id: string, meter: Meter): Promise<{ text: string; applyUrl: string; applicants: number | null; poster: Poster | null }> {
   const r = await call("/linkedin/job", { job_id: id }, meter);
   const o = ((r.data && typeof r.data === "object" ? r.data : r) as Obj);
+  if (!fieldsLogged) { // once per server start: only the field NAMES (no values), to check where Serpent puts the applicant count and poster
+    fieldsLogged = true;
+    console.log("[feed] Serpent job details fields:", Object.entries(o).map(([k, v]) => (v && typeof v === "object" && !Array.isArray(v) ? `${k}{${Object.keys(v as Obj).join(",")}}` : Array.isArray(v) ? `${k}[${v.length}]` : k)).join(", "));
+  }
   return { text: description(o), applyUrl: str(o, "apply_url", "job_apply_link", "applyUrl"), applicants: applicantsOf(o), poster: posterOf(o) };
 }
 export interface Poster { name: string; title?: string; url?: string }

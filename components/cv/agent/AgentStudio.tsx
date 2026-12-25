@@ -923,7 +923,7 @@ export default function AgentStudio() {
   const JobRow = (j: FeedLite, from = false) => <button key={j.id} className="jrow glass" onClick={() => openFeedJob(j)}>
     <Ring v={j.score} size={48} />
     <div className="grow" style={{ minWidth: 0 }}><div className="tt">{j.title}</div><div className="m">{[j.company, j.location.split(",")[0]].filter(Boolean).join(" · ")}</div></div>
-    <div className="r">{from && <span className="pill p-w">from {new Date(j.found_at).toLocaleDateString(undefined, { weekday: "short" })}</span>}{j.applicants !== null && j.applicants !== undefined ? <span className={`pill ${j.applicants < 25 ? "p-ok" : j.applicants >= 100 ? "p-w" : "p-b"}`}>👥 {j.applicants}{j.applicants >= 100 ? "+" : ""}{j.applicants < 25 ? " · early" : ""}</span> : !from && <span className="pill p-m">{ago(j.posted_at || j.found_at)}</span>}</div>
+    <div className="r">{from && <span className="pill p-w">from {new Date(j.found_at).toLocaleDateString(undefined, { weekday: "short" })}</span>}{j.applicants !== null && j.applicants !== undefined && <span className={`pill ${j.applicants < 25 ? "p-ok" : j.applicants >= 100 ? "p-w" : "p-b"}`}>👥 {j.applicants}{j.applicants >= 100 ? "+" : ""}{j.applicants < 25 ? " · early" : ""}</span>}<span className="pill p-m">{ago(j.posted_at || j.found_at)}</span></div>
   </button>;
   const greet = () => { const h = new Date().getHours(); return h < 12 ? "Good morning" : h < 18 ? "Good afternoon" : "Good evening"; };
   const nextSearch = () => {
@@ -936,36 +936,46 @@ export default function AgentStudio() {
   };
 
   function TodayView() {
-    if (!feed) return <><h1 className="lt">Today</h1><div className="glass agent"><Orb /><div><p>Getting your jobs…</p></div></div></>;
-    const fs = feed.settings;
-    const list = forYouList(), best = list[0], more = list.slice(1, 5);
-    const since = feed.todaySince || "";
-    const todayAll = liveJobs().filter((j) => j.found_at >= since).length;
+    const greetLine = <h2>{greet().replace(/^Good /, "Good ")}, Hari</h2>;
+    if (!feed) return <><div className="eye">{new Date().toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long" })}</div><div className="trow">{greetLine}</div><div className="ntf"><div className="hd"><span className="appic">HS</span><span>CV STUDIO</span></div><b className="t">Getting your jobs…</b></div></>;
+    const fs = feed.settings, since = feed.todaySince || "";
+    const live = liveJobs();
+    const today = live.filter((j) => j.found_at >= since).sort((a, b) => (b.score ?? -1) - (a.score ?? -1));
+    const strong = today.filter((j) => (j.score ?? 0) >= fs.minScore);
+    const best = strong[0];
+    const rows = (best ? today.slice(1) : today).slice(0, 5);
+    const earlier = live.filter((j) => j.found_at < since && (j.score ?? 0) >= 70 && Date.now() - Date.parse(j.found_at) <= 7 * 864e5).length;
+    const saved = (feed.jobs || []).filter((j) => j.saved && j.status !== "tailored" && j.status !== "dismissed").length;
     const lr = fs.lastRun;
-    const look = { "1h": "from the last hour", "24h": "from the last 24 hours", "7d": "from the last 7 days" }[fs.lookback || "24h"];
+    const at = lr ? new Date(lr.at).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" }) : "";
     const paused = !!fs.pausedUntil && Date.parse(fs.pausedUntil) > Date.now();
+    const top = today[0];
+    const where = (j: FeedLite) => j.company || j.location.split(",")[0];
+    let title: string, body: ReactNode;
+    if (!fs.enabled) { title = "Daily search is off"; body = "Switch it on and I'll check new jobs every morning, score them against your career and get your CV ready."; }
+    else if (feed.running) { title = "Searching now"; body = "New jobs appear here in about a minute."; }
+    else if (!lr) { title = `First search at ${fs.time}`; body = "Or start one now from Me › Daily search."; }
+    else if (best) { title = `${strong.length} strong match${strong.length === 1 ? "" : "es"}`; body = <>{best.applicants !== null && best.applicants !== undefined && best.applicants < 25 ? `The best one has only ${best.applicants} applicant${best.applicants === 1 ? "" : "s"}, so it's an early chance.` : `The best is ${best.title} at ${where(best)} (${best.score}%).`} Your CV is ready to tailor.</>; }
+    else if (top && top.score !== null) { title = `None reached ${fs.minScore}`; body = `The closest is ${top.title} at ${where(top)} (${top.score}%). I'll keep looking.`; }
+    else { title = "No new jobs"; body = `Nothing new matched your searches. I'll look again ${paused ? "when the pause ends" : `tomorrow at ${fs.time}`}.`; }
     return <>
-      <h1 className="lt">Today</h1>
-      <div className={`glass agent ${!fs.enabled || paused ? "off" : ""}`}><Orb />
-        <div className="grow">
-          {!fs.enabled ? <p><b>{greet()}, Hari.</b> Switch on your daily search and I&apos;ll check new jobs every morning, score them against your career and get your CV ready.</p>
-            : feed.running ? <p>I&apos;m searching right now. New jobs appear here in about a minute.</p>
-            : lr ? <p><b>{greet()}, Hari.</b> I checked <b>{lr.checked} new job{lr.checked === 1 ? "" : "s"}</b> {look}. {list.length ? <><b>{list.length} fit{list.length === 1 ? "s" : ""} you</b>{best && best.applicants !== null && best.applicants !== undefined && best.applicants < 25 ? ", and the best one is an early chance." : "."}</> : "None reached 70 this time."}</p>
-            : <p><b>{greet()}, Hari.</b> Your first search runs at {fs.time}. Or start one now from Me › Daily search.</p>}
-          <small><span className="dot" />{feed.running ? "Searching now…" : nextSearch()}</small>
-          {!fs.enabled && <button className="btn sm primary" style={{ marginTop: 10 }} onClick={() => { setTab("me"); go("search"); }}>Turn on daily search</button>}
-        </div>
+      <div className="eye">{new Date().toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long" })}</div>
+      <div className="trow">{greetLine}<button className="tpill" onClick={() => { setJWhen("today"); setJScore("all"); setJPlace("all"); goTab("jobs"); }}>All {today.length}{saved > 0 && <b> · ★{saved}</b>} ›</button></div>
+      <div className={`ntf ${!fs.enabled || paused ? "off" : ""}`}>
+        <div className="hd"><span className="appic">HS</span><span>CV STUDIO</span><span>{feed.running ? "now" : at}</span></div>
+        <b className="t">{title}</b><p>{body}</p>
+        <div className="meta"><span className="dot" />{feed.running ? "Searching now…" : nextSearch()}</div>
+        {!fs.enabled && <button className="btn sm primary" style={{ marginTop: 10 }} onClick={() => { setTab("me"); go("search"); }}>Turn on daily search</button>}
       </div>
+      <div className="nstack" />
       {best && <div className="glass hero" role="button" onClick={() => openFeedJob(best)}>
-        <div className="kick">⚡ Best chance today</div>
+        <div className="kick">⚡ Best chance</div>
         <div className="row" style={{ gap: 14, marginTop: 10 }}><Ring v={best.score} size={58} /><div className="grow" style={{ minWidth: 0 }}><h3>{best.title}</h3><div className="m">{[best.company, best.location].filter(Boolean).join(" · ")}</div></div></div>
-        <div className="stats">{crowd(best.applicants, true)}<span className="st">🕐 {ago(best.posted_at || best.found_at)}</span>{best.found_at < since && <span className="st busy">from {new Date(best.found_at).toLocaleDateString(undefined, { weekday: "short" })}</span>}<span className="st">✨ ready to tailor</span></div>
-        {best.why && <div className="small" style={{ color: "#e2dcfa", marginTop: 10 }}>{best.why}</div>}
+        <div className="stats">{crowd(best.applicants, true)}<span className="st">🕐 {ago(best.posted_at || best.found_at)}</span><span className="st">✨ ready to tailor</span></div>
         <button className="btn primary full" style={{ marginTop: 14 }}>Review &amp; send <span className="xs" style={{ opacity: .8, fontWeight: 600 }}>· 1 tap</span></button>
       </div>}
-      {!best && fs.enabled && !feed.running && <div className="tempty"><div>☕</div>{lr ? <>No new jobs at 70+ this time.<br />I&apos;ll look again {paused ? "when the pause ends" : `tomorrow at ${fs.time}`}.</> : <>Nothing yet. The first search runs at {fs.time}.</>}</div>}
-      {(more.length > 0 || todayAll > 0) && <div className="asec"><b>{more.length ? "Also for you" : "All jobs"}</b><button onClick={() => { setJWhen("today"); setJScore("all"); goTab("jobs"); }}>All {todayAll} ›</button></div>}
-      {more.map((j) => JobRow(j, j.found_at < since))}
+      {rows.map((j) => JobRow(j))}
+      {earlier > 0 && <button className="earlier" onClick={() => { setJWhen("week"); setJScore("all"); setJPlace("all"); if (!feedWeek) loadWeek(); goTab("jobs"); }}>🗓 {earlier} good match{earlier === 1 ? "" : "es"} from earlier this week<i>7 days ›</i></button>}
       {recent.length > 0 && <><div className="asec"><b>In progress</b><button onClick={() => { setTab("me"); go("apps"); }}>See all ›</button></div>
         <div className="glass mlist">{recent.slice(0, 3).map((a) => <button key={a.slug} className="mrow" onClick={() => openApp(a.slug)}>
           <span className="tile" style={{ background: a.status === "draft" ? "rgba(255,159,67,.16)" : "rgba(61,220,151,.16)" }}>{a.status === "draft" ? "✍️" : "📨"}</span>
@@ -983,27 +993,32 @@ export default function AgentStudio() {
     const placed = jPlace === "all" ? raw : raw.filter((j) => j.region === jPlace);
     const hi = fs.minScore, lo = Math.min(70, hi);
     const f = { all: placed, top: placed.filter((j) => (j.score ?? -1) >= hi), mid: placed.filter((j) => j.score !== null && j.score >= 70 && j.score < hi), low: placed.filter((j) => j.score !== null && j.score < lo), wait: placed.filter((j) => j.score === null), early: placed.filter((j) => j.applicants !== null && j.applicants !== undefined && j.applicants < 25) };
-    const anyCrowd = raw.some((j) => j.applicants !== null && j.applicants !== undefined);
-    const chips: [typeof jScore, string][] = [["all", "All"], ["top", `${hi}+`], ...(hi > 70 ? [["mid", `70–${hi - 1}`] as [typeof jScore, string]] : []), ["low", `Below ${lo}`], ...(f.wait.length ? [["wait", "Not scored"] as [typeof jScore, string]] : []), ...(anyCrowd ? [["early", "👥 Under 25"] as [typeof jScore, string]] : [])];
+    const scoreOpts: [typeof jScore, string][] = [["all", "All"], ["top", `${hi}+`], ...(hi > 70 ? [["mid", `70–${hi - 1}`] as [typeof jScore, string]] : []), ["low", `Below ${lo}`], ["wait", "Not scored"], ["early", "👥 Under 25"]];
     const list = [...f[jScore]].sort((a, b) => (b.score ?? -1) - (a.score ?? -1));
+    const nF = Number(jPlace !== "all") + Number(jScore !== "all");
     const wl = { today: "found today", week: "from the last 7 days", saved: "you saved", sent: "" }[jWhen];
     const dayLabel = (iso: string) => { const d = new Date(iso), t = new Date(); const y = new Date(t.getTime() - 864e5); return d.toDateString() === t.toDateString() ? "Today" : d.toDateString() === y.toDateString() ? "Yesterday" : d.toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" }); };
+    const openFilters = () => openSheet(<FilterSheet places={[["all", "All places"], ...fs.regions.map((c) => [c, `${placeFlag(c)} ${placeName(c)}`] as [string, string])]} scores={scoreOpts.map(([k, l]) => [k, l, raw.length ? undefined : undefined] as [string, string, undefined])}
+      place={jPlace} score={jScore} onAdd={() => { close(); setTab("me"); go("me"); toast("Add a place under Places"); }} onApply={(p, s) => { close(); setJPlace(p); setJScore(s as typeof jScore); }} />);
     let body: ReactNode;
     if (jWhen === "sent") body = !recent.length ? <div className="tempty"><div>📨</div>Nothing sent yet. When you send an application, I keep track of it here.</div>
       : <div className="glass mlist">{recent.map((a) => <button key={a.slug} className="mrow" onClick={() => openApp(a.slug)}><span className="tile" style={{ background: "rgba(79,134,234,.2)" }}>📨</span><div className="grow" style={{ minWidth: 0 }}><div className="t1">{a.title}{a.company ? ` · ${a.company}` : ""}</div><div className="t2">{new Date(a.created_at).toLocaleDateString()} · {a.status}{a.views ? ` · opened ${a.views}×` : ""}</div></div><b style={{ color: col(a.score) }}>{a.score}</b></button>)}</div>;
     else if (jWhen === "week" && !feedWeek) body = <div className="card small muted">Loading the last 7 days…</div>;
-    else if (!list.length) body = <div className="tempty"><div>{jWhen === "saved" ? "☆" : "🔍"}</div>{jWhen === "saved" ? <>No saved jobs yet.<br />Tap the ☆ on any job to keep it here until you tailor it.</> : <>Nothing here{jPlace !== "all" ? ` for ${placeName(jPlace)}` : ""}.{jWhen === "today" ? <> Try <button style={{ color: "#b9a8ff", fontWeight: 600 }} onClick={() => { setJWhen("week"); if (!feedWeek) loadWeek(); }}>7 days</button>.</> : null}</>}</div>;
+    else if (!list.length) body = <div className="tempty"><div>{jWhen === "saved" ? "☆" : "🔍"}</div>{jWhen === "saved" ? <>No saved jobs yet.<br />Tap the ☆ on any job to keep it here until you tailor it.</> : <>Nothing here with these filters.</>}</div>;
     else if (jWhen === "week") {
       const groups: { k: string; label: string; js: FeedLite[] }[] = [];
       for (const j of [...list].sort((a, b) => b.found_at.localeCompare(a.found_at))) { const k = new Date(j.found_at).toDateString(); let g = groups.find((x) => x.k === k); if (!g) { g = { k, label: dayLabel(j.found_at), js: [] }; groups.push(g); } g.js.push(j); }
       body = groups.map((g) => <div key={g.k}><div className="sec">{g.label} · {g.js.length}</div>{g.js.sort((a, b) => (b.score ?? -1) - (a.score ?? -1)).slice(0, 30).map((j) => FeedCard(j))}</div>);
     } else body = list.slice(0, 40).map((j) => FeedCard(j, { savedList: jWhen === "saved", from: jWhen === "today" ? false : j.found_at < since }));
+    const scoreLabel = scoreOpts.find(([k]) => k === jScore)?.[1] || "";
     return <>
       <h1 className="lt">Jobs</h1>
-      <div className="chips2">{([["today", "Today"], ["week", "7 days"], ["saved", `★ Saved${saved.length ? ` · ${saved.length}` : ""}`], ["sent", "Sent"]] as const).map(([k, l]) => <button key={k} className={jWhen === k ? "on" : ""} onClick={() => { setJWhen(k); if (k === "week" && !feedWeek) loadWeek(); }}>{l}</button>)}</div>
-      {jWhen !== "sent" && <div className="chips2"><button className={jPlace === "all" ? "on" : ""} onClick={() => setJPlace("all")}>All places</button>{fs.regions.map((c) => <button key={c} className={jPlace === c ? "on" : ""} onClick={() => setJPlace(c)}>{placeFlag(c)} {placeName(c)}</button>)}<button onClick={() => { setTab("me"); go("me"); toast("Add a place under Places"); }}>＋</button></div>}
-      {jWhen !== "sent" && jWhen !== "saved" && <div className="chips2 sm">{chips.map(([k, l]) => <button key={k} className={jScore === k ? "on" : ""} onClick={() => setJScore(k)}>{l}<i>{f[k].length}</i></button>)}</div>}
-      {jWhen !== "sent" && <div className="glass agent sm"><Orb s={26} /><p>{list.length ? <><b>{list.length} job{list.length === 1 ? "" : "s"}</b> {wl}{jPlace !== "all" ? <> in <b>{placeName(jPlace)}</b></> : null}, best first. Before you tailor an older one, I check it&apos;s still open.</> : <>Nothing to show with these filters.</>}</p></div>}
+      <div className="one">
+        <div className="segc">{([["today", "Today"], ["week", "7 days"], ["saved", "★ Saved"], ["sent", "Sent"]] as const).map(([k, l]) => <button key={k} className={jWhen === k ? "on" : ""} onClick={() => { setJWhen(k); if (k === "week" && !feedWeek) loadWeek(); }}>{l}{k === "saved" && saved.length ? ` ${saved.length}` : ""}</button>)}</div>
+        {jWhen !== "sent" && <button className={`fbtn ${nF ? "on" : ""}`} onClick={openFilters}>⚙︎ Filters{nF > 0 && <i>{nF}</i>}</button>}
+      </div>
+      {jWhen !== "sent" && <div className="glass agent sm"><Orb s={26} /><p className="grow">{list.length ? <><b>{list.length} job{list.length === 1 ? "" : "s"}</b> {wl}{jPlace !== "all" ? <> in <b>{placeName(jPlace)}</b></> : null}{jScore !== "all" ? <>, <b>{scoreLabel}</b></> : null}, best first.</> : <>Nothing to show{nF ? " with these filters" : ""}.</>}</p>
+        {nF > 0 && <button className="xclear" onClick={() => { setJPlace("all"); setJScore("all"); }}>✕ Clear</button>}</div>}
       {jScore === "wait" && f.wait.length > 0 && <button className="btn sm ai full" style={{ marginBottom: 10 }} onClick={scoreAllFeed}>✨ Score all {f.wait.length} now</button>}
       {body}
     </>;
@@ -1302,6 +1317,17 @@ function Busy({ steps }: { steps: string[] }) {
 function Confirm({ title, text, ok, onOk, onCancel, danger }: { title: string; text: string; ok: string; onOk: () => void; onCancel: () => void; danger?: boolean }) {
   return <><h3>{title}</h3><div className="small" style={{ color: "#c3cde2", marginBottom: 16 }}>{text}</div>
     <button className="btn primary full" style={danger ? { background: "rgba(255,107,125,.9)", borderColor: "rgba(255,255,255,.25)" } : undefined} onClick={onOk}>{ok}</button><button className="btn full" style={{ marginTop: 10 }} onClick={onCancel}>Cancel</button></>;
+}
+/** Jobs › ⚙︎ Filters: places and score in one sheet */
+function FilterSheet({ places, scores, place, score, onApply, onAdd }: { places: [string, string][]; scores: [string, string, undefined][]; place: string; score: string; onApply: (p: string, s: string) => void; onAdd: () => void }) {
+  const [p, setP] = useState(place), [s, setS] = useState(score);
+  return <><h3>Filters</h3>
+    <div className="fsl">Places</div>
+    <div className="fch">{places.map(([k, l]) => <button key={k} className={p === k ? "on" : ""} onClick={() => setP(k)}>{l}</button>)}<button onClick={onAdd}>＋ Add</button></div>
+    <div className="fsl">Score</div>
+    <div className="fch">{scores.map(([k, l]) => <button key={k} className={s === k ? "on" : ""} onClick={() => setS(k)}>{l}</button>)}</div>
+    <div className="row" style={{ gap: 8, marginTop: 20 }}><button className="btn grow" onClick={() => { setP("all"); setS("all"); }}>Reset</button><button className="btn primary grow" onClick={() => onApply(p, s)}>Show jobs</button></div>
+  </>;
 }
 function EditText({ title, value, note, onSave }: { title: string; value: string; note?: string; onSave: (v: string) => void }) {
   const [v, setV] = useState(value);
