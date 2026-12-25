@@ -6,7 +6,7 @@ import type { Job, Match } from "../index";
 
 /** "nl", "in", "gb", "us", "remote", or any country you add ("de", "ae", …; unknown ones as "x-<name>") */
 export type Region = string;
-export interface CustomRegion { code: string; name: string }
+export interface CustomRegion { code: string; name: string; iso?: string } // iso: the country a city is in (company-site search)
 export interface FeedSettings {
   enabled: boolean;
   pausedUntil: string | null;   // ISO date; the schedule is removed while paused and comes back by itself
@@ -21,6 +21,7 @@ export interface FeedSettings {
   rolesOff: string[];           // (older versions turned roles off; now roles are simply deleted)
   skills: string[];             // skills to search by too (e.g. "Databricks"); jobs must still have a data/BI/cloud title
   sources: { linkedin: boolean; careers: boolean; feeds: boolean };
+  lookback: "1h" | "24h" | "7d"; // how far back each search looks (default: the last 24 hours)
   serpentBudget: number; openaiBudget: number; // USD per month; the search stops for the month when reached
   lastMorning?: string;         // YYYY-MM-DD (Amsterdam) of the last morning run
   lastMorningAt?: string;       // when it finished: Today shows only jobs found since then (and at most 24 hours)
@@ -31,7 +32,7 @@ export const DEFAULT_SETTINGS: FeedSettings = {
   morningPush: true, topPicks: true, daytime: false, badge: true,
   regions: ["nl", "in", "remote", "gb", "us"], regionPrio: { nl: "main", in: "main", remote: "main", gb: "optional", us: "optional" }, customRegions: [],
   roles: [], rolesOff: [], skills: [],
-  sources: { linkedin: true, careers: true, feeds: true }, serpentBudget: 3, openaiBudget: 3,
+  sources: { linkedin: true, careers: true, feeds: true }, lookback: "24h", serpentBudget: 3, openaiBudget: 3,
 };
 
 export interface FeedJob {
@@ -46,6 +47,8 @@ export interface FeedJob {
   saved?: string | null;      // when ★ Saved (kept past the 30-day clean-up until tailored or removed)
   closed?: string | null;     // when the posting was found closed
   checked_at?: string | null; // last "is it still open?" check
+  applicants?: number | null; // how many applied (LinkedIn, via Serpent job details), when known
+  poster?: { name: string; title?: string; url?: string } | null; // who posted the job, when known
   job: Job | null; match: Match | null; labels: Record<string, string>;
 }
 export interface FeedCompany { name: string; feed: "greenhouse" | "lever" | "ashby" | "recruitee" | "none"; board: string; found_at: string; checked_at: string | null; jobs: number; best: number; blocked: boolean }
@@ -101,7 +104,7 @@ export async function getFeedJob(id: string): Promise<FeedJob | null> {
 /** Today's list without the heavy parts (full text, engine job, match): fast to load on the phone */
 export type FeedLite = Omit<FeedJob, "text" | "job" | "match" | "labels">;
 export async function listFeedLite(sinceIso: string, limit = 300): Promise<FeedLite[]> {
-  const F = ["id", "key", "found_at", "posted_at", "source", "via", "url", "title", "company", "location", "region", "full", "score", "verdict", "ai", "why", "tags", "status", "saved", "closed", "checked_at"];
+  const F = ["id", "key", "found_at", "posted_at", "source", "via", "url", "title", "company", "location", "region", "full", "score", "verdict", "ai", "why", "tags", "status", "saved", "closed", "checked_at", "applicants", "poster"];
   if (useSb()) {
     const sel = F.map((f) => `${f}:data->${f}`).join(",");
     return (await sb(`cv_feed_jobs?select=${sel}&found_at=gte.${encodeURIComponent(sinceIso)}&status=neq.dismissed&order=found_at.desc&limit=${limit}`)) || [];
@@ -112,7 +115,7 @@ const lite = ({ text, job, match, labels, ...r }: FeedJob): FeedLite => { void t
 /** ★ Saved jobs of any age (tailored ones drop out) */
 export async function listSavedLite(): Promise<FeedLite[]> {
   if (useSb()) {
-    const F = ["id", "key", "found_at", "posted_at", "source", "via", "url", "title", "company", "location", "region", "full", "score", "verdict", "ai", "why", "tags", "status", "saved", "closed", "checked_at"];
+    const F = ["id", "key", "found_at", "posted_at", "source", "via", "url", "title", "company", "location", "region", "full", "score", "verdict", "ai", "why", "tags", "status", "saved", "closed", "checked_at", "applicants", "poster"];
     const sel = F.map((f) => `${f}:data->${f}`).join(",");
     return (await sb(`cv_feed_jobs?select=${sel}&data->>saved=not.is.null&status=in.(new,seen)&limit=200`)) || [];
   }

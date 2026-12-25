@@ -1,0 +1,15 @@
+/* Recruiter page /cv/a/<slug>. Every class is prefixed cva- so nothing else on the site is affected. */
+.cva-wrap { position: relative; z-index: 5; max-width: 900px; margin: 0 auto; padding: 28px 16px 80px; }
+.cva-head { text-align: center; margin-bottom: 18px; }
+.cva-head h1 { font-family: var(--display); font-size: 26px; font-weight: 700; letter-spacing: -0.01em; }
+.cva-lock { font-family: var(--mono); font-size: 11px; color: var(--muted); margin-bottom: 10px; letter-spacing: 0.04em; }
+.cva-sub { color: var(--muted); margin-top: 4px; }
+.cva-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 10px; margin-bottom: 18px; position: sticky; top: 10px; z-index: 20; }
+.cva-tabs { display: flex; gap: 4px; padding: 4px; border-radius: 100px; background: rgba(255, 255, 255, 0.07); border: 0.5px solid rgba(255, 255, 255, 0.16); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px); }
+.cva-tabs button { font: inherit; font-size: 13.5px; color: var(--muted); background: none; border: 0; border-radius: 100px; padding: 8px 16px; cursor: pointer; }
+.cva-tabs button.on { background: rgba(255, 255, 255, 0.14); color: var(--ink); }
+.cva-actions { display: flex; gap: 8px; }
+.cva-letter { max-width: 860px; margin: 0 auto; background: #fff; color: #1b2233; border-radius: 6px; padding: 56px 64px; font-size: 15px; line-height: 1.7; box-shadow: 0 40px 90px rgba(0, 0, 0, 0.55); }
+.cva-letter p { margin: 0 0 14px; white-space: pre-line; }
+.cva-owner { text-align: center; margin-top: 16px; font-size: 13px; color: var(--muted); }
+@media (max-width: 640px) { .cva-letter { padding: 28px 22px; font-size: 14.5px; } .cva-head h1 { font-size: 22px; } }

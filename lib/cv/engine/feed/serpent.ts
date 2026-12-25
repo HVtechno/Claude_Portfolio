@@ -68,10 +68,43 @@ export async function linkedinSearch(keywords: string, opt: { location?: string;
   })).filter((j) => j.id && j.title);
 }
 /** full description of one LinkedIn posting */
-export async function linkedinJob(id: string, meter: Meter): Promise<{ text: string; applyUrl: string }> {
+export async function linkedinJob(id: string, meter: Meter): Promise<{ text: string; applyUrl: string; applicants: number | null; poster: Poster | null }> {
   const r = await call("/linkedin/job", { job_id: id }, meter);
   const o = ((r.data && typeof r.data === "object" ? r.data : r) as Obj);
-  return { text: description(o), applyUrl: str(o, "apply_url", "job_apply_link", "applyUrl") };
+  return { text: description(o), applyUrl: str(o, "apply_url", "job_apply_link", "applyUrl"), applicants: applicantsOf(o), poster: posterOf(o) };
+}
+export interface Poster { name: string; title?: string; url?: string }
+/** applicant count: field names differ between providers ("num_applicants", "applicants": "Over 200 applicants", …) */
+export function applicantsOf(o: Obj): number | null {
+  let found: number | null = null;
+  const num = (v: unknown): number | null => {
+    if (typeof v === "number" && Number.isFinite(v) && v >= 0) return Math.round(v);
+    if (typeof v === "string") { const m = v.replace(/[.,](?=\d{3}\b)/g, "").match(/(\d+)\s*\+?/); if (m) return Number(m[1]); }
+    return null;
+  };
+  const walk = (v: unknown, k: string, d: number) => {
+    if (found !== null || d > 3 || v === null || v === undefined) return;
+    if (/applicant|applied|applications_?count/i.test(k) && (typeof v === "number" || typeof v === "string")) { const n = num(v); if (n !== null) { found = n; return; } }
+    if (typeof v === "string" && v.length < 80) { const m = v.match(/(?:over\s+|more than\s+)?(\d[\d,.]*)\+?\s+(?:applicants|people (?:clicked apply|applied)|sollicitanten)/i); if (m) { found = Number(m[1].replace(/[,.]/g, "")); return; } }
+    if (Array.isArray(v)) { for (const x of v.slice(0, 20)) walk(x, k, d + 1); return; }
+    if (typeof v === "object") for (const [kk, vv] of Object.entries(v as Obj)) walk(vv, kk, d + 1);
+  };
+  walk(o, "", 0);
+  return found;
+}
+/** who posted the job (LinkedIn "Meet the hiring team" / job poster), when the response carries it */
+export function posterOf(o: Obj): Poster | null {
+  for (const [k, v] of Object.entries(o)) {
+    if (!/poster|hiring_?(team|manager)|recruiter|posted_?by|job_?poster/i.test(k) || !v) continue;
+    const x = (Array.isArray(v) ? v[0] : v) as unknown;
+    if (typeof x === "string" && x.trim().length > 2 && x.length < 80) return { name: x.trim() };
+    if (x && typeof x === "object") {
+      const p = x as Obj;
+      const name = str(p, "name", "full_name", "fullName", "poster_name");
+      if (name) return { name, title: str(p, "title", "headline", "position", "subtitle") || undefined, url: str(p, "url", "profile_url", "linkedin_url", "profileUrl") || undefined };
+    }
+  }
+  return null;
 }
 /** is a LinkedIn posting still open? One details call. "unknown" when the answer isn't clear */
 export async function linkedinOpen(id: string, meter: Meter): Promise<"open" | "closed" | "unknown"> {

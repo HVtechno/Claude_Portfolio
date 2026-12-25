@@ -58,7 +58,7 @@ function regionInfo(code: string, s: FeedSettings): { name: string; re: RegExp; 
   if (code === "remote") return { name: "Europe", re: REMOTE_RE };
   if (COUNTRIES[code]) return { ...COUNTRIES[code], iso: code };
   const c = s.customRegions.find((x) => x.code === code);
-  return c ? { name: c.name, re: new RegExp(esc(c.name), "i"), iso: /^[a-z]{2}$/.test(c.code) ? c.code : undefined } : null;
+  return c ? { name: c.name, re: new RegExp(esc(c.name), "i"), iso: /^[a-z]{2}$/.test(c.code) ? c.code : c.iso && /^[a-z]{2}$/.test(c.iso) ? c.iso : undefined } : null;
 }
 const TITLE_YES = /\b(data|bi|business intelligence|analytics|etl|elt|azure|databricks|spark|cloud|platform|ml|machine learning|ai|mlops|dataops|big data|lakehouse|integration|fabric|power bi)\b/i;
 const TITLE_ROLE = /engineer|engineering|developer|architect|lead|consultant|specialist|analyst|manager|head|ontwikkelaar|owner/i;
@@ -68,18 +68,29 @@ const VISA = /right to work|authori[sz]ed to work|work authori[sz]ation|visa spo
 const norm = (x: string) => x.toLowerCase().replace(/\([^)]*\)/g, " ").replace(/[^a-z0-9]+/g, " ").trim();
 const keyOf = (title: string, company: string) => `${norm(title)}|${norm(company)}`;
 export function regionOf(loc: string, s: FeedSettings, searched?: Region): Region | "" {
-  for (const code of s.regions) { if (code === "remote") continue; const r = regionInfo(code, s); if (r && r.re.test(loc)) return code; }
+  // places you added yourself (cities like Chennai) first, so "Chennai, India" files under Chennai, not India
+  const order = [...s.regions].sort((a, b) => Number(!a.startsWith("x-")) - Number(!b.startsWith("x-")));
+  for (const code of order) { if (code === "remote") continue; const r = regionInfo(code, s); if (r && r.re.test(loc)) return code; }
   if (REMOTE_RE.test(loc) && s.regions.includes("remote")) return "remote";
   for (const [code, c] of Object.entries(COUNTRIES)) if (c.re.test(loc)) return code; // outside your regions: filtered out
   return searched || "";
 }
-/** only jobs posted in the last 24 hours (a date without a time counts as today or yesterday) */
-export function fresh(posted: string, now = Date.now()) {
-  if (!posted) return true; // the search itself was limited to the last 24 hours
-  if (/^\d{4}-\d{2}-\d{2}$/.test(posted)) return Date.parse(`${posted}T23:59:59Z`) >= now - 864e5;
+/** how far back a search looks (Me › Daily search › Look back) */
+export const LOOKBACK: Record<FeedSettings["lookback"], { ms: number; linkedin: "past_hour" | "past_24h" | "past_week"; label: string }> = {
+  "1h": { ms: 2 * 36e5, linkedin: "past_hour", label: "the last hour" },
+  "24h": { ms: 25 * 36e5, linkedin: "past_24h", label: "the last 24 hours" },
+  "7d": { ms: 7 * 864e5 + 36e5, linkedin: "past_week", label: "the last 7 days" },
+};
+/** only jobs posted inside the look-back window (default 24 hours; a date without a time counts as that whole day) */
+export function fresh(posted: string, now = Date.now(), windowMs = 25 * 36e5) {
+  if (!posted) return true; // the search itself was limited to the window
+  if (/^\d{4}-\d{2}-\d{2}$/.test(posted)) return Date.parse(`${posted}T23:59:59Z`) >= now - Math.max(864e5, windowMs);
   const t = Date.parse(posted);
-  if (Number.isNaN(t)) return !/\b([2-9]|\d{2,}) (days?|weeks?|months?)\b|\bweek|\bmonth/i.test(posted); // "3 days ago" etc.
-  return t >= now - 25 * 36e5;
+  if (Number.isNaN(t)) {
+    if (windowMs > 3 * 864e5) return !/\b(\d{2,}|[8-9]) days?\b|\b([2-9]|\d{2,}) weeks?\b|\bmonths?\b/i.test(posted); // "3 days ago" is fine for 7 days
+    return !/\b([2-9]|\d{2,}) (days?|weeks?|months?)\b|\bweek|\bmonth/i.test(posted);
+  }
+  return t >= now - windowMs;
 }
 const prioOf = (s: FeedSettings, r: string) => s.regionPrio[r] || "optional";
 
@@ -110,20 +121,26 @@ const short = (t0: string, n = 42) => { const t = t0.split(/\s+[|–—-]\s+/)[0
 export function morningMessage(good: FeedJob[], s: FeedSettings) {
   const t = good[0], more = good.length - 1;
   const where = [t.company, city(t.location)].filter(Boolean).join(" · ");
+  const crowd = applicantsLine(t.applicants);
   const top = s.topPicks && (t.score || 0) >= s.topScore;
-  const others = more ? ` ${more} more ${more === 1 ? "job matches" : "jobs match"} your profile today.` : "";
-  const title = top ? `Top match: ${short(t.title)}` : good.length === 1 ? "1 new job matches your profile" : `${good.length} new jobs match your profile`;
-  const body = top
-    ? `${where} · ${t.score}% match.${others}`
-    : `${short(t.title, 40)}${t.company ? ` at ${t.company}` : ""} · ${t.score}% match${more ? `, and ${more} more` : ""}.`;
+  const title = top || good.length === 1 ? `${t.company || short(t.title)} · ${t.score}% match` : `${good.length} jobs fit you today`;
+  const lead = top || good.length === 1 ? `${short(t.title, 40)}${city(t.location) ? ` in ${city(t.location)}` : ""}.` : `Best: ${short(t.title, 34)} at ${where} (${t.score}%).`;
+  const tail = more && (top || good.length === 1) ? ` ${more} more ${more === 1 ? "fits" : "fit"} you too.` : "";
+  const body = `${lead}${crowd ? ` ${crowd}` : ""}${tail} Your CV is ready to tailor.`;
   return { title, body, url: `/cv/studio?job=${encodeURIComponent(t.id)}`, tag: "cv-feed-morning" };
 }
 export function instantMessage(t: FeedJob) {
+  const crowd = applicantsLine(t.applicants);
   return {
-    title: `New job: ${short(t.title)}`,
-    body: `${[t.company, city(t.location)].filter(Boolean).join(" · ")} · ${t.score}% match · posted today`,
+    title: `${t.company || "New job"} · ${t.score}% match`,
+    body: `${short(t.title, 40)}${city(t.location) ? ` in ${city(t.location)}` : ""}, posted today.${crowd ? ` ${crowd}` : ""} Worth a look now.`,
     url: `/cv/studio?job=${encodeURIComponent(t.id)}`, tag: `cv-feed-${t.id}`,
   };
+}
+/** "Only 12 applicants so far." for early chances, plain count otherwise, nothing when unknown */
+function applicantsLine(n?: number | null) {
+  if (n === null || n === undefined) return "";
+  return n < 25 ? `Only ${n} applicant${n === 1 ? "" : "s"} so far.` : `${n}${n >= 100 ? "+" : ""} applicants.`;
 }
 
 let running = false;
@@ -163,12 +180,13 @@ export async function runFeed(kind: RunKind): Promise<RunSummary> {
     const companies = await listCompanies().catch(() => [] as FeedCompany[]);
     const blocked = new Set(companies.filter((c) => c.blocked).map((c) => norm(c.name)));
 
-    type Cand = RawJob & { sourceKind: FeedJob["source"]; fid: string; region: Region | "" };
+    type Cand = RawJob & { sourceKind: FeedJob["source"]; fid: string; region: Region | ""; applicants?: number | null; poster?: FeedJob["poster"] };
+    const win = LOOKBACK[s.lookback] || LOOKBACK["24h"];
     const cands: Cand[] = [];
     const push = (j: RawJob, sourceKind: FeedJob["source"], fid: string, searched?: Region) => {
       const region = regionOf(j.location, s, searched);
       if (!region || !s.regions.includes(region)) return;
-      if (!fresh(j.posted)) return; // only the last 24 hours
+      if (!fresh(j.posted, Date.now(), win.ms)) return; // only inside the look-back window
       if (!relevantTitle(j.title) || blocked.has(norm(j.company))) return;
       const key = keyOf(j.title, j.company);
       if (seen.ids.has(fid) || seen.keys.has(key)) return;
@@ -197,7 +215,7 @@ export async function runFeed(kind: RunKind): Promise<RunSummary> {
       // main: first two roles + up to 3 skills; optional: first role (+ first skill); daytime check: first role only
       const terms = !big ? roles.slice(0, 1) : main ? [...roles.slice(0, 2), ...s.skills.slice(0, 3)] : [...roles.slice(0, 1), ...s.skills.slice(0, 1)];
       for (const term of terms) {
-        const list = await serpent(() => linkedinSearch(term, { location: info.name, remote: region === "remote", datePosted: "past_24h" }, meter));
+        const list = await serpent(() => linkedinSearch(term, { location: info.name, remote: region === "remote", datePosted: win.linkedin }, meter));
         for (const j of list || []) push(j, "linkedin", `li:${j.id}`, region);
       }
     }
@@ -205,14 +223,14 @@ export async function runFeed(kind: RunKind): Promise<RunSummary> {
     if (big && s.sources.careers && roles[0]) for (const region of regions) {
       const info = regionInfo(region, s);
       if (!info || (region !== "remote" && !info.iso)) continue;
-      const list = await serpent(() => careerSiteSearch(roles[0], { country: region === "remote" ? undefined : info.iso, remote: region === "remote", datePosted: "past_day", num: 20 }, meter));
+      const list = await serpent(() => careerSiteSearch(roles[0], { country: region === "remote" ? undefined : info.iso, remote: region === "remote", datePosted: s.lookback === "7d" ? "past_week" : "past_day", num: 20 }, meter));
       for (const j of list || []) push(j, "career_site", `cs:${j.id}`, region);
     }
     // 3) free company feeds for companies the engine found, morning only
     const touched = new Set<FeedCompany>();
     if (big && s.sources.feeds) {
       const watch = companies.filter((c) => c.feed !== "none" && !c.blocked).sort((a, b) => b.best - a.best).slice(0, 25);
-      const since = Date.now() - 25 * 36e5; // last 24 hours only
+      const since = Date.now() - win.ms; // inside the look-back window only
       for (const c of watch) {
         const posts = await readFeed(c).catch(() => []);
         for (const p of posts) {
@@ -234,6 +252,7 @@ export async function runFeed(kind: RunKind): Promise<RunSummary> {
     for (const c of pool) {
       if (c.text || c.sourceKind !== "linkedin") continue;
       const d = await serpent(() => linkedinJob(c.id, meter));
+      if (d) { c.applicants = d.applicants; c.poster = d.poster; }
       if (d?.text) { c.text = d.text; if (d.applyUrl) c.url = c.url || d.applyUrl; }
       else if (d === null && !serpentOk) break; // budget or credit ran out
     }
@@ -270,7 +289,7 @@ export async function runFeed(kind: RunKind): Promise<RunSummary> {
         id: c.fid, key: keyOf(c.title, c.company), found_at: now, posted_at: c.posted || null, source: c.sourceKind, via: c.via,
         url: c.url, title: c.title, company: c.company, location: c.location, region: c.region, text: c.text, full,
         score: match ? match.score : null, verdict: match?.verdict || "", ai, why: match ? whyLine(match, labels) : "No description yet. Open it to get the score.",
-        tags, status: "new", job, match, labels,
+        tags, status: "new", applicants: c.applicants ?? null, poster: c.poster ?? null, job, match, labels,
       };
     });
     await saveFeedJobs(rows);
@@ -323,7 +342,7 @@ export async function scoreOne(id: string, opt: { ai?: boolean } = {}): Promise<
   const usage = await getUsage();
   const meter: Meter = { calls: 0 };
   if (!j.text && j.source === "linkedin" && serpentEnabled() && usage.serpent_usd < s.serpentBudget) {
-    try { const d = await linkedinJob(id.replace(/^li:/, ""), meter); if (d.text) j.text = d.text; }
+    try { const d = await linkedinJob(id.replace(/^li:/, ""), meter); if (d.text) j.text = d.text; if (d.applicants !== null) j.applicants = d.applicants; if (d.poster) j.poster = d.poster; }
     catch (e) { console.error("[feed] details failed:", e); }
   }
   let ai = 0;

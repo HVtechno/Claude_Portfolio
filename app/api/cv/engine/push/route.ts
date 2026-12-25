@@ -17,7 +17,7 @@ export async function POST(req: Request) {
   const b = await readJson(req);
   if (b?.test) {
     const s = await getSettings().catch(() => null);
-    return NextResponse.json(await sendPush({ title: "Notifications are on", body: `You'll get your new job matches here every morning at ${s?.time || "07:30"}.`, url: "/cv/studio", tag: "cv-test" }));
+    return NextResponse.json(await sendPush({ title: "Notifications are on", body: `I'll tell you here every morning at ${s?.time || "07:30"} when a job fits you.`, url: "/cv/studio", tag: "cv-test" }));
   }
   const sub = b?.subscription as { endpoint?: unknown; keys?: { p256dh?: unknown; auth?: unknown } } | undefined;
   const endpoint = typeof sub?.endpoint === "string" ? sub.endpoint : "";

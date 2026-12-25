@@ -124,8 +124,9 @@ export async function PATCH(req: Request) {
         regionPrio: p.regionPrio && typeof p.regionPrio === "object"
           ? Object.fromEntries(Object.entries(p.regionPrio).filter(([k, v]) => CODE.test(k) && (v === "main" || v === "optional")).slice(0, 30)) as FeedSettings["regionPrio"] : cur.regionPrio,
         customRegions: Array.isArray(p.customRegions)
-          ? (p.customRegions as { code?: unknown; name?: unknown }[]).filter((c) => typeof c?.code === "string" && CODE.test(c.code) && typeof c.name === "string" && c.name.trim().length >= 2)
-            .map((c) => ({ code: c.code as string, name: (c.name as string).trim().slice(0, 40) })).slice(0, 15) : cur.customRegions,
+          ? (p.customRegions as { code?: unknown; name?: unknown; iso?: unknown }[]).filter((c) => typeof c?.code === "string" && CODE.test(c.code) && typeof c.name === "string" && c.name.trim().length >= 2)
+            .map((c) => ({ code: c.code as string, name: (c.name as string).trim().slice(0, 40), ...(typeof c.iso === "string" && /^[a-z]{2}$/.test(c.iso) ? { iso: c.iso } : {}) })).slice(0, 15) : cur.customRegions,
+        lookback: p.lookback === "1h" || p.lookback === "24h" || p.lookback === "7d" ? p.lookback : cur.lookback,
         roles: Array.isArray(p.roles) ? [...new Set((p.roles as unknown[]).filter((r): r is string => typeof r === "string").map((r) => r.trim().slice(0, 60)).filter(Boolean))].slice(0, 8) : cur.roles,
         skills: Array.isArray(p.skills) ? [...new Set((p.skills as unknown[]).filter((r): r is string => typeof r === "string").map((r) => r.trim().slice(0, 40)).filter(Boolean))].slice(0, 8) : cur.skills,
         rolesOff: Array.isArray(p.rolesOff) ? (p.rolesOff as unknown[]).filter((r): r is string => typeof r === "string").slice(0, 8) : cur.rolesOff,

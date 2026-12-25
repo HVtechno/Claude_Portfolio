@@ -1,10 +1,12 @@
-// /cv/studio — the owner's phone app for tailoring CVs and letters.
+// /cv/studio — the owner's job agent (iPhone home-screen app + web): finds, scores and tailors.
+// Roll back to the previous UI: import CvStudio from "@/components/cv/engine/CvStudio" and render <CvStudio /> (see old-features/README.md).
 // Same password and session as /cv/edit (lib/cv/auth). Never indexed or linked.
 import type { Metadata, Viewport } from "next";
 import { editorEnabled, isAuthed } from "@/lib/cv/auth";
 import CvGate from "@/components/cv/CvGate";
-import CvStudio from "@/components/cv/engine/CvStudio";
+import AgentStudio from "@/components/cv/agent/AgentStudio";
 import "@/components/cv/engine/studio.css";
+import "@/components/cv/agent/agent.css";
 
 export const dynamic = "force-dynamic";
 
@@ -19,5 +21,5 @@ export const viewport: Viewport = { width: "device-width", initialScale: 1, view
 export default function CvStudioPage() {
   if (!editorEnabled()) return <div className="cvp-page"><div className="ambient" /><CvGate disabled /></div>;
   if (!isAuthed()) return <div className="cvp-page"><div className="ambient" /><CvGate /></div>;
-  return <CvStudio />;
+  return <AgentStudio />;
 }

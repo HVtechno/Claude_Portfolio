@@ -1,0 +1,124 @@
+/* CV Studio as a job agent (/cv/studio). Builds on components/cv/engine/studio.css and only
+   adds to it, scoped under .cs.ag, so the previous UI and every other page stay unchanged. */
+.cs.ag { --glass: rgba(255, 255, 255, .075); --line: rgba(255, 255, 255, .14); --g: linear-gradient(135deg, #7b5cf0, #4f86ea); }
+.cs.ag .aurora i { opacity: .62; filter: blur(70px); }
+.cs.ag .aurora i:nth-child(1) { background: hsla(262, 88%, 56%, .7); }
+.cs.ag .aurora i:nth-child(2) { background: hsla(212, 95%, 58%, .5); }
+.cs.ag .aurora i:nth-child(3) { background: hsla(326, 75%, 58%, .34); }
+.cs.ag .appbar { background: rgba(14, 12, 30, .42); }
+.cs.ag button.avatar { color: #fff; }
+
+/* frosted card */
+.cs.ag .glass { background: var(--glass); border: .5px solid var(--line); border-radius: 24px; box-shadow: inset 0 1px 0 rgba(255, 255, 255, .12), 0 10px 30px rgba(0, 0, 0, .22); backdrop-filter: blur(26px) saturate(170%); -webkit-backdrop-filter: blur(26px) saturate(170%); margin-bottom: 12px; color: var(--ink); }
+.cs.ag .lt { font-size: 32px; font-weight: 800; letter-spacing: -.03em; margin: 2px 4px 12px; line-height: 1.1; }
+
+/* the agent: orb + what it says */
+.cs.ag .orb { width: 44px; height: 44px; flex: none; border-radius: 50%; position: relative; background: radial-gradient(circle at 35% 30%, #fff, #c9b6ff 18%, #7b5cf0 46%, #3a6bff 76%, #1a1442); box-shadow: 0 0 26px rgba(123, 92, 240, .6), inset -5px -6px 14px rgba(0, 0, 0, .3); animation: ag-br 4s ease-in-out infinite; }
+.cs.ag .orb::after { content: ""; position: absolute; inset: -7px; border-radius: 50%; border: 1px solid rgba(185, 168, 255, .35); animation: ag-rg 4s ease-out infinite; }
+@keyframes ag-br { 50% { transform: scale(1.06); } }
+@keyframes ag-rg { from { transform: scale(.9); opacity: .9; } to { transform: scale(1.5); opacity: 0; } }
+.cs.ag .agent { display: flex; gap: 12px; align-items: flex-start; padding: 14px; }
+.cs.ag .agent p { margin: 0; font-size: 15px; line-height: 1.42; }
+.cs.ag .agent small { display: flex; align-items: center; gap: 6px; color: #79f2bd; font-size: 12.5px; font-weight: 600; margin-top: 7px; }
+.cs.ag .agent.off small { color: #ffbe82; }
+.cs.ag .agent.sm { padding: 11px 13px; gap: 10px; align-items: center; }
+.cs.ag .agent.sm p { font-size: 13.5px; color: #e2dcfa; }
+.cs.ag .agent.sm .orb::after { display: none; }
+.cs.ag .dot { width: 7px; height: 7px; border-radius: 50%; background: #3ddc97; box-shadow: 0 0 8px #3ddc97; animation: ag-bl 2s infinite; flex: none; }
+.cs.ag .agent.off .dot { background: #ff9f43; box-shadow: 0 0 8px #ff9f43; }
+@keyframes ag-bl { 50% { opacity: .35; } }
+
+/* best chance */
+.cs.ag .hero { padding: 16px; position: relative; overflow: hidden; cursor: pointer; border-color: rgba(160, 140, 255, .45); background: linear-gradient(160deg, rgba(123, 92, 240, .36), rgba(79, 134, 234, .16) 60%, rgba(255, 255, 255, .06)); }
+.cs.ag .hero::before { content: ""; position: absolute; width: 220px; height: 220px; right: -80px; top: -90px; border-radius: 50%; background: radial-gradient(rgba(255, 255, 255, .19), transparent 70%); pointer-events: none; }
+.cs.ag .hero:active { transform: scale(.99); }
+.cs.ag .kick { font-size: 11.5px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; color: #d9ceff; }
+.cs.ag .hero h3 { font-size: 19px; font-weight: 800; letter-spacing: -.02em; line-height: 1.2; margin: 0; }
+.cs.ag .hero .m { color: #dcd6ff; font-size: 13.5px; margin-top: 2px; }
+.cs.ag .stats { display: flex; gap: 7px; margin-top: 12px; flex-wrap: wrap; }
+.cs.ag .st { font-size: 12px; font-weight: 700; padding: 6px 10px; border-radius: 100px; background: rgba(255, 255, 255, .12); white-space: nowrap; }
+.cs.ag .st.early { background: rgba(61, 220, 151, .2); color: #8ff6c7; box-shadow: 0 0 0 .5px rgba(61, 220, 151, .4); }
+.cs.ag .st.busy { background: rgba(255, 159, 67, .2); color: #ffc28a; }
+
+/* score ring */
+.cs.ag .aring { position: relative; flex: none; }
+.cs.ag .aring svg { transform: rotate(-90deg); display: block; }
+.cs.ag .aring b { position: absolute; inset: 0; display: grid; place-items: center; font-size: 16px; font-weight: 800; }
+
+/* compact job row */
+.cs.ag .jrow { display: flex; gap: 12px; align-items: center; padding: 12px 13px; width: 100%; text-align: left; margin-bottom: 9px; transition: transform .15s; }
+.cs.ag .jrow:active { transform: scale(.98); }
+.cs.ag .jrow .tt { font-weight: 700; font-size: 15px; line-height: 1.25; overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.cs.ag .jrow .m { color: var(--muted); font-size: 12.5px; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cs.ag .jrow .r { display: flex; flex-direction: column; align-items: flex-end; gap: 5px; flex: none; }
+.cs.ag .pill { font-size: 11px; font-weight: 700; padding: 4px 8px; border-radius: 100px; white-space: nowrap; border: 0; }
+.cs.ag .p-ok { background: rgba(61, 220, 151, .16); color: #79f2bd; } .cs.ag .p-w { background: rgba(255, 159, 67, .17); color: #ffbe82; }
+.cs.ag .p-m { background: rgba(255, 255, 255, .1); color: var(--muted); } .cs.ag .p-b { background: rgba(79, 134, 234, .22); color: #a6c6ff; }
+
+/* section header with a link */
+.cs.ag .asec { display: flex; justify-content: space-between; align-items: baseline; margin: 18px 4px 10px; }
+.cs.ag .asec b { font-size: 20px; font-weight: 800; letter-spacing: -.02em; }
+.cs.ag .asec button { color: #b9a8ff; font-size: 14.5px; font-weight: 600; }
+
+/* settings-style rows */
+.cs.ag .mlist { padding: 4px 14px; }
+.cs.ag .mrow { display: flex; align-items: center; gap: 12px; padding: 12px 0; width: 100%; text-align: left; }
+.cs.ag .mrow + .mrow { border-top: .5px solid var(--line); }
+.cs.ag .tile { width: 34px; height: 34px; border-radius: 11px; display: grid; place-items: center; font-size: 17px; flex: none; }
+.cs.ag .t1 { font-size: 15px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cs.ag .t2 { color: var(--muted); font-size: 12.5px; margin-top: 1px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cs.ag .chev { color: var(--muted); font-size: 20px; }
+.cs.ag .card2 { padding: 15px; }
+.cs.ag .ch { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
+.cs.ag .ch b, .cs.ag .card2 > .row b { font-size: 16.5px; letter-spacing: -.01em; }
+.cs.ag .ch small { display: block; color: var(--muted); font-size: 12.5px; margin-top: 1px; }
+.cs.ag .tags { display: flex; flex-wrap: wrap; gap: 7px; }
+.cs.ag .tag { font-size: 13px; font-weight: 600; padding: 7px 10px 7px 12px; border-radius: 100px; background: rgba(255, 255, 255, .08); border: .5px solid var(--line); display: inline-flex; align-items: center; gap: 6px; color: var(--ink); }
+.cs.ag .tag em { font-style: normal; color: var(--muted); font-weight: 500; font-size: 12px; }
+.cs.ag .tag button { opacity: .55; font-size: 12px; padding: 0 2px 0 4px; }
+.cs.ag .tag button:hover { opacity: 1; }
+.cs.ag .tag [role="button"] { cursor: pointer; }
+.cs.ag .tag.opt { border-style: dashed; opacity: .85; }
+.cs.ag .tag.plus { background: none; border: 1px dashed rgba(255, 255, 255, .3); color: #cfc7ff; padding: 7px 12px; }
+.cs.ag .lbl2 { font-size: 12.5px; color: var(--muted); margin: 14px 2px 7px; }
+.cs.ag .seg2 { display: flex; background: rgba(255, 255, 255, .06); border: .5px solid rgba(255, 255, 255, .12); border-radius: 12px; padding: 3px; }
+.cs.ag .seg2 button { flex: 1; font-size: 13px; font-weight: 600; padding: 8px 4px; border-radius: 9px; color: var(--muted); }
+.cs.ag .seg2 button.on { background: rgba(255, 255, 255, .15); color: #fff; }
+.cs.ag .chips2.sm button { font-size: 12.5px; padding: 6px 11px; }
+.cs.ag .foot { text-align: center; color: var(--muted); font-size: 12.5px; margin: 8px 0 4px; }
+
+/* ask bar: always one tap from "check a job" */
+.cs.ag .askbar { position: absolute; left: 12px; right: 12px; bottom: calc(96px + env(safe-area-inset-bottom)); z-index: 41; display: flex; align-items: center; gap: 8px; padding: 7px 7px 7px 16px; border-radius: 26px; background: rgba(32, 28, 60, .58); backdrop-filter: blur(30px) saturate(180%); -webkit-backdrop-filter: blur(30px) saturate(180%); border: .5px solid rgba(255, 255, 255, .2); box-shadow: 0 12px 34px rgba(0, 0, 0, .45); cursor: text; }
+.cs.ag .askbar .ph { flex: 1; color: var(--muted); font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cs.ag .askbar .b { width: 38px; height: 38px; border-radius: 50%; display: grid; place-items: center; background: rgba(255, 255, 255, .1); font-size: 16px; flex: none; }
+.cs.ag .askbar .b.g { background: var(--g); color: #fff; font-weight: 700; }
+.cs.ag .tabbar .bd { position: absolute; top: -2px; left: calc(50% + 6px); min-width: 17px; height: 17px; border-radius: 9px; background: #ff4d6d; color: #fff; font-size: 10.5px; font-weight: 800; display: grid; place-items: center; padding: 0 4px; font-style: normal; }
+.cs.ag .tabbar .side-new { display: none; }
+
+/* ready to send */
+.cs.ag .sendpack { padding: 15px; margin-bottom: 6px; border-radius: 22px; border: .5px solid rgba(61, 220, 151, .45); background: linear-gradient(160deg, rgba(61, 220, 151, .16), rgba(79, 134, 234, .1) 55%, rgba(255, 255, 255, .04)); }
+.cs.ag .sendpack .kick { color: #8ff6c7; }
+.cs.ag .sendpack .pa { width: 42px; height: 42px; border-radius: 50%; display: grid; place-items: center; font-weight: 800; background: linear-gradient(135deg, #ffb36b, #ff6b8b); flex: none; }
+.cs.ag .sendpack .msg { border-radius: 16px; background: rgba(0, 0, 0, .25); border: .5px solid var(--line); padding: 12px 13px; font-size: 13.5px; line-height: 1.5; color: #e9e5ff; white-space: pre-line; word-break: break-word; }
+
+/* notifications example, usage, memory */
+.cs.ag .notif-demo { display: flex; gap: 11px; padding: 12px 13px; border-radius: 22px; background: rgba(48, 44, 72, .6); border: .5px solid rgba(255, 255, 255, .18); margin-bottom: 12px; }
+.cs.ag .appic { width: 38px; height: 38px; border-radius: 10px; flex: none; display: grid; place-items: center; font-weight: 800; font-size: 14px; background: linear-gradient(135deg, #e03fae, #6d3cf2); }
+.cs.ag .bigusd { display: flex; align-items: baseline; gap: 8px; margin-top: 4px; }
+.cs.ag .bigusd b { font-size: 40px; font-weight: 800; letter-spacing: -.04em; }
+.cs.ag .bigusd span { color: var(--muted); }
+.cs.ag .meter2 { height: 10px; border-radius: 6px; background: rgba(255, 255, 255, .1); overflow: hidden; margin-top: 10px; display: flex; }
+.cs.ag .meter2 i { display: block; height: 100%; }
+.cs.ag .legend2 { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 12.5px; color: var(--muted); margin-top: 9px; }
+.cs.ag .legend2 i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 5px; vertical-align: -1px; }
+.cs.ag .memhero { display: flex; gap: 14px; align-items: center; padding: 16px; }
+.cs.ag .memhero b { font-size: 18px; }
+
+/* ---- laptop / web view ---- */
+@media (min-width: 1000px) {
+  .cs.ag .tabbar .side-new { display: block; margin: 14px 0 0; padding: 12px; border-radius: 12px; background: var(--g); color: #fff; font-weight: 700; font-size: 14px; text-align: center; }
+  .cs.ag .tabbar .bd { left: auto; right: 12px; top: 50%; transform: translateY(-50%); }
+  .cs.ag .askbar { left: calc(var(--side) + 32px); right: 32px; bottom: 22px; max-width: 760px; margin: 0 auto; }
+  .cs.ag .lt { font-size: 34px; }
+  .cs.ag .jrow:hover, .cs.ag .mrow:hover { filter: brightness(1.1); }
+}
