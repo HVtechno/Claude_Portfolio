@@ -6,7 +6,7 @@
 // then hard caps (wrong profession, Dutch required, too little info, gaps).
 // -----------------------------------------------------------------------------
 
-import { CONCEPTS, EQUIV, MY_FAMILIES, SK, label } from "./dictionary";
+import { CONCEPTS, EQUIV, IMPLIED, MY_FAMILIES, SK, label } from "./dictionary";
 import type { Graph } from "./graph";
 import type { Job, Req } from "./reader";
 
@@ -45,6 +45,9 @@ export function match(G: Graph, job: Job): Match {
       return { ...r, status: "strong", s: rec, ev: n.ev, ...(G.accepted[r.id] ? { memo: "accept" as const } : {}),
         why: G.accepted[r.id] ? `Evidence you accepted (remembered): “${G.accepted[r.id].slice(0, 90)}”` : `${label(r.id)} used in ${n.roles.size} role${n.roles.size > 1 ? "s" : ""} · ${(n.months / 12).toFixed(1)} yrs · ${rec === 1 ? "current" : "recency ×" + rec}` };
     }
+    const imp = (IMPLIED[r.id] || []).filter((x) => G.skills[x]?.ev.length).sort((a, b) => G.skills[b].months - G.skills[a].months)[0];
+    if (imp) return { ...r, status: "strong", s: Math.max(0.6, recency(G, G.skills[imp].lastEnd) * 0.95), via: imp, ev: G.skills[imp].ev,
+      why: `Proven through your ${label(imp)} work (${(G.skills[imp].months / 12).toFixed(1)} yrs)` };
     if (n && (n.listed || n.cert)) return { ...r, status: "listed", s: 0.6, ev: [], why: `${n.cert ? "Backed by a certification" : "Listed in your skills"}, no project line yet` };
     const rel = (SK[r.id]?.rel || []).find((x) => G.skills[x] && G.skills[x].ev.length);
     if (rel && (CONCEPTS.has(r.id) || EQUIV.has(r.id + "|" + rel)))
@@ -102,12 +105,12 @@ export interface Selection { byRole: string[][]; log: Record<string, LineLog>; p
 export function select(G: Graph, m: Match): Selection {
   const reqW: Record<string, number> = {};
   m.reqs.forEach((r) => { if (r.status !== "missing") reqW[r.id] = (r.imp === "must" ? 2 : 1) * r.s; });
-  const viaMap: Record<string, string> = {};
-  m.reqs.forEach((r) => { if (r.via) viaMap[r.via] = r.id; });
+  const viaMap: Record<string, string[]> = {};
+  m.reqs.forEach((r) => { if (r.via && r.status !== "missing") (viaMap[r.via] ||= []).push(r.id); });
   const capOf = (ri: number) => CAPS[Math.min(ri, CAPS.length - 1)];
   const covers = (a: Graph["ach"][number]) => {
     const c = new Set<string>();
-    a.tags.forEach((t) => { if (reqW[t]) c.add(t); if (viaMap[t]) c.add(viaMap[t]); });
+    a.tags.forEach((t) => { if (reqW[t]) c.add(t); (viaMap[t] || []).forEach((x) => c.add(x)); });
     return c;
   };
   const covered = new Set<string>(), picked: string[] = [], perRole: Record<number, number> = {}, log: Record<string, LineLog> = {};
@@ -154,5 +157,5 @@ export function atsCoverage(job: Job, text: string) {
   const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&");
   const hit = ks.filter((k) =>
     new RegExp("(^|[^a-z0-9+#])" + esc(k.toLowerCase().replace(/(s|ing|ed)$/, "")) + "(s|es|ing|ed|ors?)?(?=$|[^a-z0-9+#])", "i").test(lo));
-  return { pct: ks.length ? Math.round((hit.length / ks.length) * 100) : 0, hit, miss: ks.filter((k) => !hit.includes(k)) };
+  return { pct: ks.length ? Math.round((hit.length / ks.length) * 100) : 0, hit, miss: ks.filter((k) => !hit.includes(k)), total: ks.length };
 }

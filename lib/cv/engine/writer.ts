@@ -6,7 +6,7 @@
 // -----------------------------------------------------------------------------
 
 import type { CvData } from "../types";
-import { CONCEPTS, GENERIC, SK, label, tag } from "./dictionary";
+import { CONCEPTS, GENERIC, IMPLIED, SK, label, tag } from "./dictionary";
 import type { Graph } from "./graph";
 import type { Job } from "./reader";
 import { atsCoverage, type Match, type Selection } from "./match";
@@ -20,7 +20,7 @@ const andList = (a: string[]) => (a.length > 1 ? a.slice(0, -1).join(", ") + " a
 /** why a candidate line is NOT allowed (null = ok) */
 export function guardLine(orig: string, cand: string, allowedTags: Set<string>, job: Job): string | null {
   if (!cand || cand.length < 12) return "empty";
-  if (cand.length > orig.length * 1.25 + 15) return "too long";
+  if (cand.length > orig.length * 1.45 + 20) return "too long";
   const allowedNums = new Set(numbersIn(orig));
   const badNum = numbersIn(cand).find((n) => !allowedNums.has(n));
   if (badNum) return `new number “${badNum}”`;
@@ -37,7 +37,7 @@ export function guardLine(orig: string, cand: string, allowedTags: Set<string>, 
 export function draftTitle(G: Graph, job: Job, m: Match) {
   if (m.verdict === "skip") return G.cv.title;
   const TOOLCAT = ["data", "cloud", "lang", "devops", "bi", "web", "store", "ai"];
-  const tools = m.reqs.filter((r) => !r.unknown && (r.status === "strong" || r.status === "listed") && TOOLCAT.includes(SK[r.id].cat) && !CONCEPTS.has(r.id) && !GENERIC.includes(r.id))
+  const tools = m.reqs.filter((r) => !r.unknown && (r.status === "strong" || r.status === "listed") && TOOLCAT.includes(SK[r.id].cat) && !CONCEPTS.has(r.id) && !IMPLIED[r.id] && !GENERIC.includes(r.id))
     .sort((a, b) => (a.imp === b.imp ? 0 : a.imp === "must" ? -1 : 1) || b.s - a.s);
   const segs = (G.cv.title || "").split("·").map((x) => x.trim()).filter(Boolean);
   const overlap = (sg: string) => job.title.toLowerCase().split(/\s+/).filter((w) => w.length > 3 && sg.toLowerCase().includes(w)).length;
@@ -47,7 +47,7 @@ export function draftTitle(G: Graph, job: Job, m: Match) {
   return `${base}${top.length ? " · " + top.join(", ") : ""}`;
 }
 function summaryFacts(G: Graph, job: Job, m: Match) {
-  const proven = m.reqs.filter((r) => !r.unknown && (r.status === "strong" || r.status === "listed") && !CONCEPTS.has(r.id)).map((r) => label(r.id));
+  const proven = m.reqs.filter((r) => !r.unknown && (r.status === "strong" || r.status === "listed") && !CONCEPTS.has(r.id)).map((r) => (IMPLIED[r.id] ? label(r.id).toLowerCase() : label(r.id)));
   const related = m.reqs.filter((r) => !r.unknown && r.status === "related").map((r) => `${r.alias} (through ${label(r.via!)})`);
   const dom = job.domains.find((d) => G.skills[d]?.ev.length);
   const domRole = dom ? G.roles[[...G.skills[dom].roles][0]].org : "";
@@ -70,7 +70,7 @@ export interface LineOut { id: string; orig: string; text: string; source: "ai" 
 export interface Tailored {
   cv: CvData; title: string; summary: string; summarySource: "ai" | "draft"; summaryRejected?: string;
   lines: Record<string, LineOut>; critic: Record<string, unknown> | null;
-  ats: { before: number; after: number; miss: string[] }; checks: [boolean, string][];
+  ats: { before: number; after: number; miss: string[]; hit?: string[]; added?: string[]; total?: number }; checks: [boolean, string][];
 }
 
 export async function writeCv(G: Graph, job: Job, m: Match, sel: Selection, ai: boolean, usage: Usage): Promise<Tailored> {
@@ -90,7 +90,8 @@ export async function writeCv(G: Graph, job: Job, m: Match, sel: Selection, ai: 
     const useTerms = (id: string) => sel.log[id].serves.map((s) => m.reqs.find((r) => r.id === s)?.alias).filter(Boolean);
     const never = m.reqs.filter((r) => r.status === "missing").map((r) => r.alias);
     const payload = {
-      job: { title: job.title, seniority: job.seniority, top_requirements: m.reqs.filter((r) => r.imp === "must").map((r) => r.alias) },
+      job: { title: job.title, seniority: job.seniority, top_requirements: m.reqs.filter((r) => r.imp === "must").map((r) => r.alias),
+        responsibilities: [...new Set(m.reqs.filter((r) => r.status !== "missing").map((r) => r.line.trim()).filter((l) => l.length > 12))].slice(0, 14).map((l) => l.slice(0, 220)) },
       summary_facts: summaryFacts(G, job, m), never_mention: never,
       lines: sel.picked.map((id) => ({ id, role: `${G.roles[byId[id].ri].role} · ${G.roles[byId[id].ri].org}`, text: byId[id].text, use_terms: useTerms(id) })),
     };
@@ -126,8 +127,9 @@ export async function writeCv(G: Graph, job: Job, m: Match, sel: Selection, ai: 
 
   const cv = buildCvData(G, job, m, sel, lines, title, summary);
   const before = atsCoverage(job, G.text), afterA = atsCoverage(job, plain(cv));
+  const show = (k: string) => { const r = job.reqs.find((x) => x.alias === k); return r && !r.unknown ? spell(r.id, k) : k; };
   return { cv, title, summary, summarySource, summaryRejected, lines, critic,
-    ats: { before: before.pct, after: afterA.pct, miss: afterA.miss }, checks: recruiterChecks(G, job, m, cv) };
+    ats: { before: before.pct, after: afterA.pct, miss: afterA.miss.map(show), hit: afterA.hit.map(show), added: afterA.hit.filter((k) => !before.hit.includes(k)).map(show), total: afterA.total }, checks: recruiterChecks(G, job, m, cv) };
 }
 
 function renderText(title: string, summary: string, G: Graph, sel: Selection, lines: Record<string, LineOut>) {
@@ -143,6 +145,12 @@ function buildCvData(G: Graph, job: Job, m: Match, sel: Selection, lines: Record
       return { label: g.label, items: [...s.filter((x) => x.hit), ...s.filter((x) => !x.hit)].map((x) => x.it), n: s.filter((x) => x.hit).length };
     })
     .sort((a, b) => b.n - a.n).map(({ label: l, items }) => ({ label: l, items }));
+  // "Key skills for this role": the job's own words for things your career proves (an ATS matches words)
+  const have = (G.cv.skills.flatMap((g) => g.items).join(" | ") + " " + G.cv.title).toLowerCase();
+    const key = [...new Set(m.reqs.filter((r) => !r.unknown && (r.status === "strong" || r.status === "related") && SK[r.id]?.cat !== "domain")
+    .sort((a, b) => (a.imp === b.imp ? b.s - a.s : a.imp === "must" ? -1 : 1)).map((r) => spell(r.id, r.alias.trim())))]
+    .filter((a) => a.length > 1 && !have.includes(a.toLowerCase())).slice(0, 12);
+  if (key.length) skills.unshift({ label: "Key skills for this role", items: key });
   return {
     ...G.cv, title, summary, skills,
     jobs: G.roles.map((r, ri) => ({
@@ -150,6 +158,13 @@ function buildCvData(G: Graph, job: Job, m: Match, sel: Selection, lines: Record
       bullets: (sel.byRole[ri] || []).map((id) => lines[id].text),
     })).filter((j) => j.bullets.length),
   };
+}
+
+/** the dictionary's spelling when the job's word is part of it ("etl" → "ETL", "ci/cd" → "CI/CD"), else first letter up */
+function spell(id: string, al: string) {
+  const lab = SK[id]?.label || "", i = lab.toLowerCase().indexOf(al.toLowerCase());
+  const x = i >= 0 ? lab.slice(i, i + al.length) : al;
+  return x === x.toLowerCase() ? x[0].toUpperCase() + x.slice(1) : x;
 }
 
 export function recruiterChecks(G: Graph, job: Job, m: Match, cv: CvData): [boolean, string][] {

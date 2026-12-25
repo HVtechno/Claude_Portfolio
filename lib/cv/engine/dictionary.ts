@@ -82,6 +82,13 @@ const ROWS: Row[] = [
   ["mlops", "MLOps / MLflow", ["mlops", "mlflow", "feature store", "feature stores", "model registry", "model registries", "inference endpoints", "model serving"], "ai", ["ml", "cicd"]],
   ["postgres", "PostgreSQL", ["postgresql", "postgres"], "store", ["sql"]],
   ["mongodb", "MongoDB", ["mongodb"], "store", []],
+  // concepts that jobs name, proven by the tools you used (see IMPLIED)
+  ["relational", "Relational databases", ["relational database", "relational databases", "relational db", "relational data", "rdbms", "rdbmss"], "store", ["sql", "postgres", "oracle", "azsql", "ssis"]],
+  ["migration", "Data migration", ["data migration", "data migrations", "database migration", "database migrations", "cloud migration", "cloud migrations", "platform migration", "migration", "migrations", "migrated", "migrating"], "data", ["etl", "adf"]],
+  ["integration", "Data integration", ["data integration", "data integrations", "integrating data", "system integration", "systems integration"], "data", ["etl", "adf", "kafka", "ssis"]],
+  ["clouddata", "Cloud data platforms", ["cloud data platform", "cloud data platforms", "cloud-based data platform", "cloud-based data platforms", "cloud-based data", "cloud platforms", "cloud platform", "cloud computing", "cloud-native"], "cloud", ["azure", "aws", "gcp", "adls", "synapse", "databricks", "fabric"]],
+  ["bigdata", "Big data", ["big data", "large-scale data", "large datasets", "large data sets", "high-volume data"], "data", ["spark", "pyspark", "databricks", "kafka"]],
+  ["dataproc", "Data processing", ["data processing", "batch processing", "data transformation", "data transformations", "transform data"], "data", ["etl", "spark", "pyspark", "pandas"]],
   ["oracle", "Oracle", ["oracle"], "store", ["sql"]],
   ["azsql", "Azure SQL", ["azure sql"], "store", ["sql"]],
   ["pandas", "Pandas / NumPy", ["pandas", "numpy"], "lang", ["python", "ml"]],
@@ -119,8 +126,16 @@ for (const [id, label, al, cat, rel] of ROWS) SK[id] = { id, label, al, cat, rel
 /** capabilities: may earn "related" credit through a neighbouring proven skill */
 export const CONCEPTS = new Set([
   "streaming", "etl", "dataquality", "governance", "modelling", "dwh", "monitoring", "leadership",
-  "mentoring", "stakeholder", "architecture", "restapi", "ml", "automation", "git", "cicd", "security", "agile",
+  "mentoring", "stakeholder", "architecture", "restapi", "ml", "automation", "git", "cicd", "security", "agile", "migration",
 ]);
+/** a concept the job names is PROVEN by real work with one of these tools (SQL work proves "relational databases") */
+export const IMPLIED: Record<string, string[]> = {
+  relational: ["sql", "postgres", "oracle", "azsql", "ssis"],
+  integration: ["etl", "adf", "kafka", "ssis"],
+  clouddata: ["azure", "aws", "gcp", "adls", "synapse", "databricks", "fabric"],
+  bigdata: ["spark", "pyspark", "databricks", "kafka"],
+  dataproc: ["etl", "spark", "pyspark", "pandas"],
+};
 /** true equivalents between named tools */
 export const EQUIV = new Set([
   "spark|pyspark", "pyspark|spark", "spark|databricks", "typescript|javascript", "fastapi|flask", "flask|fastapi",

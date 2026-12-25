@@ -52,7 +52,7 @@ export interface FeedJob {
   job: Job | null; match: Match | null; labels: Record<string, string>;
 }
 export interface FeedCompany { name: string; feed: "greenhouse" | "lever" | "ashby" | "recruitee" | "none"; board: string; found_at: string; checked_at: string | null; jobs: number; best: number; blocked: boolean }
-export interface PushSub { endpoint: string; keys: { p256dh: string; auth: string }; created_at: string }
+export interface PushSub { endpoint: string; keys: { p256dh: string; auth: string }; created_at: string; device?: string }
 export interface FeedUsage { month: string; serpent_calls: number; serpent_usd: number; openai_usd: number }
 
 const SB_URL = process.env.SUPABASE_URL?.replace(/\/+$/, "");
@@ -198,9 +198,19 @@ export async function listSubs(): Promise<PushSub[]> {
 }
 export function saveSub(s: PushSub) { return locked(() => _saveSub(s)); }
 async function _saveSub(s: PushSub) {
-  if (useSb()) { await sb("cv_push_subs", { method: "POST", headers: UPSERT, body: JSON.stringify([{ endpoint: s.endpoint, data: s }]) }); return; }
-  const db = await readDb(); db.subs = [s, ...db.subs.filter((x) => x.endpoint !== s.endpoint)]; await writeDb(db);
+  if (useSb()) {
+    await sb("cv_push_subs", { method: "POST", headers: UPSERT, body: JSON.stringify([{ endpoint: s.endpoint, data: s }]) });
+    // the same phone or browser switching on again replaces its old entry instead of adding one
+    if (s.device) await sb(`cv_push_subs?data->>device=eq.${encodeURIComponent(s.device)}&endpoint=neq.${encodeURIComponent(s.endpoint)}`, { method: "DELETE" });
+    return;
+  }
+  const db = await readDb(); db.subs = [s, ...db.subs.filter((x) => x.endpoint !== s.endpoint && !(s.device && x.device === s.device))]; await writeDb(db);
 }
+/** remove every device except this one */
+export function keepOnlySub(endpoint: string) { return locked(async () => {
+  if (useSb()) { await sb(`cv_push_subs?endpoint=neq.${encodeURIComponent(endpoint)}`, { method: "DELETE" }); return; }
+  const db = await readDb(); db.subs = db.subs.filter((x) => x.endpoint === endpoint); await writeDb(db);
+}); }
 export function deleteSub(endpoint: string) { return locked(() => _deleteSub(endpoint)); }
 async function _deleteSub(endpoint: string) {
   if (useSb()) { await sb(`cv_push_subs?endpoint=eq.${encodeURIComponent(endpoint)}`, { method: "DELETE" }); return; }

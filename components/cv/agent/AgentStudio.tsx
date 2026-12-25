@@ -32,6 +32,14 @@ const col = (v: number) => (v >= 70 ? "var(--ok)" : v >= 45 ? "var(--warn)" : "v
 const andList = (a: string[]) => (a.length > 1 ? a.slice(0, -1).join(", ") + " and " + a.slice(-1) : a.join(""));
 const STATUSES = ["draft", "link sent", "applied", "interview", "offer", "rejected"];
 
+/** a stable id for this phone or browser, so switching notifications on again never adds a second entry */
+function deviceId() {
+  try {
+    let id = localStorage.getItem("cv-device-id");
+    if (!id) { id = (crypto.randomUUID?.() || `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}`); localStorage.setItem("cv-device-id", id); }
+    return id;
+  } catch { return undefined; }
+}
 async function api<T = Record<string, unknown>>(path: string, method = "GET", body?: unknown): Promise<T> {
   const r = await fetch(path, { method, headers: body ? { "Content-Type": "application/json" } : undefined, body: body ? JSON.stringify(body) : undefined, cache: "no-store" });
   if (r.status === 401) { window.location.reload(); throw new Error("unauthorized"); }
@@ -275,9 +283,18 @@ export default function AgentStudio() {
       if (perm !== "granted") return toast("Notifications are blocked: allow them in iPhone Settings → Notifications → CV Studio");
       const key = Uint8Array.from(atob(feed.ready.publicKey.replace(/-/g, "+").replace(/_/g, "/")), (c) => c.charCodeAt(0));
       const sub = (await reg.pushManager.getSubscription()) || (await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key }));
-      await api("/api/cv/engine/push", "POST", { subscription: sub.toJSON() });
+      await api("/api/cv/engine/push", "POST", { subscription: sub.toJSON(), device: deviceId() });
       setPushOn(true); toast("Notifications are on for this device"); loadFeed();
     } catch (e) { toast(`Couldn't turn on notifications: ${(e as Error).message}`); }
+  }
+  async function keepOnlyThis() {
+    try {
+      const sub = await (await navigator.serviceWorker.getRegistration("/cv/studio/"))?.pushManager.getSubscription();
+      if (!sub) return toast("Turn notifications on for this device first");
+      await api("/api/cv/engine/push", "POST", { subscription: sub.toJSON(), device: deviceId() });
+      await api("/api/cv/engine/push", "POST", { keepOnly: sub.endpoint });
+      toast("Only this device gets notifications now"); loadFeed();
+    } catch (e) { fail(e); }
   }
   async function disablePush() {
     try {
@@ -631,15 +648,61 @@ export default function AgentStudio() {
     const t = app.tailored, sel = app.selection;
     const critic = t.critic as { shortlist?: string; first_impression?: string; concerns?: string[] } | null;
     const dropped = Object.entries(sel.log).filter(([, l]) => !l.sel);
+    // ---- two numbers: real fit + ATS keywords (before → after) ----
+    const fitNow = app.match.score, fitWas = fit && fit.match.score !== fitNow ? fit.match.score : null;
+    const added = t.ats.added || [], hitAll = t.ats.hit || [], miss = t.ats.miss || [];
+    const okKw = hitAll.filter((k) => !added.includes(k));
+    const total = t.ats.total || hitAll.length + miss.length;
+    const rewritten = Object.values(t.lines).filter((l) => l.source === "ai").length;
+    const keyGroup = t.cv.skills.find((g) => g.label === "Key skills for this role");
+    const lo = (x: string) => x.toLowerCase();
+    const ex = Object.values(t.lines).filter((l) => l.source === "ai" && l.text !== l.orig)
+      .map((l) => ({ l, n: added.filter((k) => lo(l.text).includes(lo(k)) && !lo(l.orig).includes(lo(k))).length })).sort((x, y) => y.n - x.n)[0]?.l;
+    const mark = (txt: string, orig: string) => {
+      const ks = hitAll.filter((k) => k.length > 2 && lo(txt).includes(lo(k)) && !lo(orig).includes(lo(k))).sort((x, y) => y.length - x.length);
+      if (!ks.length) return txt;
+      const re = new RegExp(`(${ks.map((k) => k.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&")).join("|")})`, "gi");
+      return txt.split(re).map((part, i) => (i % 2 ? <mark key={i}>{part}</mark> : part));
+    };
+    const noProof = [...new Map(app.match.reqs.filter((r) => r.status === "missing" && !r.unknown).map((r) => [r.alias.toLowerCase(), r])).values()];
+    const ring = (v: number, c: string) => { const C = 2 * Math.PI * 33; return <svg viewBox="0 0 76 76" width="76" height="76"><circle cx="38" cy="38" r="33" stroke="rgba(255,255,255,.1)" strokeWidth="6" fill="none" /><circle cx="38" cy="38" r="33" style={{ stroke: c }} strokeWidth="6" fill="none" strokeLinecap="round" strokeDasharray={C} strokeDashoffset={C * (1 - Math.min(100, v) / 100)} transform="rotate(-90 38 38)" /></svg>; };
+    const left = miss.length;
     return <div className="cols c-doc"><div className="c-a">
+      <div className="glass tduo">
+        <div className="row2">
+          <div><div className="trg">{ring(fitNow, col(fitNow))}<b>{fitNow}</b></div><div className="k">Your fit</div><small>{fitWas !== null ? `was ${fitWas} · real proof` : "real proof only"}</small></div>
+          <div><div className="trg">{ring(t.ats.after, "#3ddc97")}<b>{t.ats.after}%</b></div><div className="k">ATS keywords</div><small><span style={{ color: "#ff9db3" }}>{t.ats.before}%</span> → {t.ats.after}% in this CV</small></div>
+        </div>
+        <div className="tv">{left === 0 ? <>✨ <b>Ready to send.</b> All {total} of the job&apos;s keywords are in your CV, in the job&apos;s own words.</>
+          : <>✨ <b>{t.ats.after >= 75 ? "Ready to send." : t.ats.after >= 55 ? "Good to send." : "A stretch."}</b> {hitAll.length} of the job&apos;s {total} keywords are now in your CV, in the job&apos;s own words. The {left} left {left === 1 ? "is something" : "are things"} you have no proof of yet.</>}</div>
+      </div>
+
+      <div className="sec">What I changed for this job</div>
+      <div className="glass tchg">
+        <div className="r"><span>🎯</span><div><b>{t.summarySource === "ai" ? "Objective rewritten" : "Objective drafted"}</b> for this role.<small>Your years, your tools, your certification. Nothing new.</small></div></div>
+        <div className="r"><span>✍️</span><div><b>{rewritten} bullet{rewritten === 1 ? "" : "s"} rewritten</b> to match their responsibilities.<small>{rewritten ? "Same work, same numbers, in the job's words." : "AI wording was off, so your original lines are used."}</small></div></div>
+        <div className="r"><span>🔑</span><div><b>{added.length} keyword{added.length === 1 ? "" : "s"} added</b> that your work proves.<small>{keyGroup ? `In “Key skills for this role”: ${keyGroup.items.slice(0, 3).join(", ")}${keyGroup.items.length > 3 ? "…" : ""}` : "Already in your CV's words."}</small></div></div>
+        <div className="r"><span>↕️</span><div><b>Best lines first</b> in every role, skills reordered.</div></div>
+      </div>
+
+      {ex && <><div className="sec">Example · {(app.roles || [])[app.ach?.find((a) => a.id === ex.id)?.ri ?? -1]?.org || "your CV"}</div>
+        <div className="glass tba"><div className="l" style={{ color: "#aaa3c8" }}>Before</div><p className="old">{ex.orig}</p>
+          <div className="l" style={{ color: "#ffd98a" }}>For {app.job.company || "this job"}</div><p className="new">{mark(ex.text, ex.orig)}</p></div></>}
+
+      {total > 0 && <><div className="sec">Keywords in your CV now</div>
+        <div className="glass kwc">{okKw.map((k) => <span key={k} className="ok">✓ {k}</span>)}{added.map((k) => <span key={k} className="nw">＋ {k}</span>)}{miss.map((k) => <span key={k} className="no">✕ {k}</span>)}</div></>}
+
+      {noProof.length > 0 && <><div className="sec">Not added: no proof yet</div>
+        <div className="glass tmiss">{noProof.map((r) => <div key={r.alias} className="r"><div className="grow"><b>{fit?.labels[r.id] || r.alias}</b><small>{r.imp === "must" ? "must-have" : "nice-to-have"} · {r.closest ? `closest: ${fit?.labels[r.closest] || r.closest.replace(/^./, (c) => c.toUpperCase())}` : "not in your career"}</small></div>
+          {fit && <button onClick={loadGaps}>I&apos;ve used it</button>}</div>)}
+          <div className="xs muted" style={{ padding: "4px 0 10px" }}>Done it for real? Tap and tell me where. I remember it for every job. If not, it stays honest and goes to interview prep.</div></div></>}
+
       <div className="ai-card"><div className="row" style={{ marginBottom: 8 }}><span className="pill">✨ Recruiter&apos;s view</span>{critic?.shortlist && <span className={`badge ${critic.shortlist === "yes" ? "b-ok" : critic.shortlist === "maybe" ? "b-warn" : "b-bad"}`}>shortlist: {critic.shortlist}</span>}</div>
         {critic?.first_impression && <div className="small" style={{ color: "#e2dcfa", marginBottom: 8 }}>“{critic.first_impression}”</div>}
         {t.checks.map(([ok, l]) => <div key={l} className="small" style={{ margin: "3px 0" }}>{ok ? <span style={{ color: "var(--ok)" }}>✓</span> : <span style={{ color: "var(--warn)" }}>◐</span>} {l}</div>)}
-        <div className="xs" style={{ marginTop: 10, color: "#cfc6f2" }}>ATS keyword match <b style={{ color: "#fff" }}>{t.ats.before}% → {t.ats.after}%</b>{t.ats.miss.length ? <><br />Not added, because there&apos;s no evidence: {t.ats.miss.slice(0, 4).join(", ")}</> : null}</div>
         {critic?.concerns?.length ? <div className="xs" style={{ marginTop: 8, color: "#ffd9a8" }}>Concerns: {critic.concerns.join(" · ")}</div> : null}
       </div>
       <PublishRow />
-      {fit && fit.match.reqs.some((r) => !r.memo && (r.status === "missing" || r.status === "listed")) && <button className="btn sm full" style={{ marginBottom: 12 }} onClick={loadGaps}>✨ Close the gaps for this CV</button>}
       </div><div className="c-b">
       <div className="xs muted" style={{ margin: "0 4px 8px" }}>Tap any line to see why it&apos;s there. <span style={{ color: "#a28bff" }}>Underlined</span> = reworded by AI.</div>
       <div className="paper">
@@ -1166,6 +1229,7 @@ export default function AgentStudio() {
       <div className="list">
         <div className="li"><div className="grow"><div className="small" style={{ fontWeight: 600 }}>This device</div><div className="xs muted">{pushOn ? `On ✓ · ${feed.ready.devices} device${feed.ready.devices === 1 ? "" : "s"} get notifications` : "Off · on iPhone, open CV Studio from its home-screen icon first"}</div></div>
           {pushOn ? <><button className="btn sm" onClick={() => api("/api/cv/engine/push", "POST", { test: true }).then(() => toast("Test sent"), fail)}>Test</button><button className="btn sm" onClick={disablePush}>Off</button></> : <button className="btn sm primary" onClick={enablePush}>Turn on</button>}</div>
+        {pushOn && feed.ready.devices > 1 && <div className="li"><div className="grow"><div className="small" style={{ fontWeight: 600 }}>Old devices</div><div className="xs muted">{feed.ready.devices - 1} old sign-up{feed.ready.devices - 1 === 1 ? "" : "s"} from earlier installs. Only this phone should get them.</div></div><button className="btn sm primary" onClick={keepOnlyThis}>Keep only this one</button></div>}
       </div>
       <div className="list">
         <div className="li"><div className="grow"><div className="small" style={{ fontWeight: 600 }}>☀️ Morning summary</div><div className="xs muted">{fs.time} · when a job scores {fs.minScore}+ · with the applicant count</div></div>{sw(fs.morningPush, () => saveFeed({ morningPush: !fs.morningPush }), "Morning summary")}</div>
