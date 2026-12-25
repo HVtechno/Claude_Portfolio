@@ -280,7 +280,7 @@ export default function AgentStudio() {
     const wk = (await api<{ jobs: FeedLite[] }>("/api/cv/engine/feed?range=week").catch(() => null))?.jobs;
     if (wk) setFeedWeek(wk);
     const all = [...new Map([...(wk || []), ...r.jobs].map((j) => [j.id, j])).values()];
-    const n = all.filter((j) => j.status !== "dismissed" && !j.closed && Date.parse(j.posted_at || j.found_at) >= Date.now() - ms).length;
+    const n = all.filter((j) => j.status !== "dismissed" && j.status !== "tailored" && !j.closed && inPlaces(j, r.settings.regions) && Date.parse(j.posted_at || j.found_at) >= Date.now() - ms).length;
     const added = r.settings.lastRun?.added ?? 0;
     toast(`Search done · ${n} job${n === 1 ? "" : "s"} from ${label}${added ? ` · ${added} new` : ""}`);
     setJWhen(lb === "7d" ? "week" : "today"); setJScore("all"); setJPlace("all");
@@ -1015,7 +1015,9 @@ export default function AgentStudio() {
   const ago = (iso: string | null | undefined) => { if (!iso) return ""; const t = Date.parse(iso); if (Number.isNaN(t)) return iso.slice(0, 10); const h = Math.round((Date.now() - t) / 36e5); return h < 1 ? "just now" : h < 24 ? `${h}h ago` : `${Math.round(h / 24)}d ago`; };
   const crowd = (n?: number | null, long = false) => n === null || n === undefined ? null
     : <span className={`st ${n < 25 ? "early" : n >= 100 ? "busy" : ""}`}>👥 {n}{n >= 100 ? "+" : ""}{long ? ` applicant${n === 1 ? "" : "s"}` : ""}{n < 25 ? " · be early" : ""}</span>;
-  const liveJobs = () => (feed?.jobs || []).filter((j) => j.status !== "dismissed" && j.status !== "tailored" && !j.closed);
+  /** only the places you search now (jobs found while other places were on stay hidden; ★ Saved ones always show) */
+  const inPlaces = (j: FeedLite, regions = feed?.settings.regions || []) => !!j.saved || !j.region || regions.includes(j.region);
+  const liveJobs = () => (feed?.jobs || []).filter((j) => j.status !== "dismissed" && j.status !== "tailored" && !j.closed && inPlaces(j));
   const forYouList = () => {
     if (!feed) return [];
     const floor = Math.min(70, feed.settings.minScore), since = feed.todaySince || "";
@@ -1091,7 +1093,7 @@ export default function AgentStudio() {
   function JobsView() {
     if (!feed) return <><h1 className="lt">Jobs</h1><div className="card small muted">Loading…</div></>;
     const fs = feed.settings, since = feed.todaySince || "";
-    const ok = (j: FeedLite) => j.status !== "dismissed" && j.status !== "tailored" && !j.closed;
+    const ok = (j: FeedLite) => j.status !== "dismissed" && j.status !== "tailored" && !j.closed && inPlaces(j);
     const saved = feed.jobs.filter((j) => j.saved && j.status !== "dismissed" && j.status !== "tailored");
     const raw = jWhen === "week" ? (feedWeek || []).filter(ok) : jWhen === "saved" ? saved : jWhen === "today" ? feed.jobs.filter((j) => j.found_at >= since && ok(j)) : [];
     const placed = jPlace === "all" ? raw : raw.filter((j) => j.region === jPlace);
